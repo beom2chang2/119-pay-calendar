@@ -6,7 +6,7 @@
  *  - 오프라인이거나 네트워크가 느리면(4초) 캐시로 응답합니다. 캐시를 찾을 때는 ?v= 같은 쿼리를 무시합니다.
  *  파일을 수정해 배포할 때는 CACHE_NAME의 버전을 올려 주세요.
  */
-var CACHE_NAME = 'pay119-v20';
+var CACHE_NAME = 'pay119-v21';
 var NETWORK_TIMEOUT_MS = 4000;
 var ASSETS = [
   './',

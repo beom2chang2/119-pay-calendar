@@ -460,6 +460,18 @@
   /* ------------------------------------------------------------------ *
    * 렌더: 달력
    * ------------------------------------------------------------------ */
+  // v21: 전일 복무(연가·병가·공가·특별휴가·교육·출장 등)로 근무 전체가 덮인 날인지 판정하고
+  // 달력·상세 모달의 큰 배지에 쓸 복무명(중복 제거 후 '·' 연결)을 돌려줍니다. 전일 복무가 아니면 ''.
+  function fullLeaveLabel(d) {
+    if (!d || !d.specs || !d.specs.length) return '';
+    if (!(d.shift === '주' || d.shift === '야' || d.shift === '당')) return '';
+    var full = (d.baseMin > 0 && d.lostMin >= d.baseMin) || d.specs.some(function (s) { return s.scope === '전일'; });
+    if (!full) return '';
+    var types = [];
+    d.specs.forEach(function (s) { if (types.indexOf(s.type) < 0) types.push(s.type); });
+    return types.join('·');
+  }
+
   function renderCalendar() {
     var res = monthResult();
     var mode = state.settings.mode;
@@ -484,10 +496,15 @@
       var inner = '<span class="top"><span class="dnum">' + parseInt(d.date.slice(8), 10) + '</span>' +
         (d.holidayLabel ? '<span class="hol">' + esc(d.holidayLabel) + '</span>' : '') + '</span>';
 
+      var leaveLabel = '';
       if (mode !== 'desk') {
         // 근무 배지 자리를 매일 똑같이 잡아서, 그 아래 상대 팀 표시(.cp)가
         // 비번·휴무일에도 위로 튀지 않고 한 주 내내 같은 높이에 일렬로 놓이게 합니다.
-        if (d.shift === '주' || d.shift === '야' || d.shift === '당') {
+        // v21: 전일 복무일에는 근무 배지 대신 복무 배지(연가·병가 등)가 그 자리를 대신합니다.
+        leaveLabel = fullLeaveLabel(d);
+        if (leaveLabel) {
+          inner += '<span class="badge shift-leave' + (leaveLabel.length >= 4 ? ' long' : '') + '">' + esc(leaveLabel) + '</span>';
+        } else if (d.shift === '주' || d.shift === '야' || d.shift === '당') {
           inner += '<span class="badge shift-' + d.shift + '">' + C.SHIFT_LABELS[d.shift] + '</span>';
         } else {
           inner += '<span class="badge shift-empty" aria-hidden="true">&nbsp;</span>';
@@ -495,9 +512,11 @@
         var cp = C.getCounterpart(d.date, mode, schedOf());
         if (cp.type === 'center') inner += '<span class="cp cp-t' + cp.centerTeam + '">센' + cp.centerTeam + '팀</span>';
         else if (cp.type === 'office') inner += '<span class="cp">' + esc(cp.text.replace('4조 ', '').replace(' / ', '·')) + '</span>';
-        var types = [];
-        d.specs.forEach(function (s) { if (types.indexOf(s.type) < 0) types.push(s.type); });
-        if (types.length) inner += '<span class="mini leave">' + esc(types.join('·')) + '</span>';
+        if (!leaveLabel) {
+          var types = [];
+          d.specs.forEach(function (s) { if (types.indexOf(s.type) < 0) types.push(s.type); });
+          if (types.length) inner += '<span class="mini leave">' + esc(types.join('·')) + '</span>';
+        }
         if (d.extraMin > 0) inner += '<span class="mini standby">+' + esc(C.minutesToText(d.extraMin)) + '</span>';
       } else {
         // 내근: 평일은 '주간' 배지, 주말·공휴일은 투명 스페이서로 배지 자리만 지킵니다.
@@ -515,8 +534,12 @@
       });
       if (list.length > 2) inner += '<span class="more">+' + (list.length - 2) + '개</span>';
 
+      var ariaTxt;
+      if (mode === 'desk') ariaTxt = d.label + (d.desk ? ' · 초과 ' + C.minutesToText(d.desk.total) : ' · 내근 기록 없음');
+      else if (leaveLabel) ariaTxt = d.label + '(전일 ' + leaveLabel + ')'; // 예: 주간(전일 연가) — 원래 근무와 복무를 함께 읽힘
+      else ariaTxt = d.label + (d.shift === '주' || d.shift === '야' || d.shift === '당' ? ' 근무' : '');
       html += '<button type="button" class="' + cls.join(' ') + '" data-date="' + d.date + '" onclick="App.openDay(\'' + d.date + '\')" aria-label="' +
-        esc(d.date + ' ' + (mode === 'desk' ? (d.label + (d.desk ? ' · 초과 ' + C.minutesToText(d.desk.total) : ' · 내근 기록 없음')) : d.label + (d.shift === '주' || d.shift === '야' || d.shift === '당' ? ' 근무' : '')) + ' 상세') + '">' + inner + '</button>';
+        esc(d.date + ' ' + ariaTxt + ' 상세') + '">' + inner + '</button>';
     });
     $('calGrid').innerHTML = html;
   }
@@ -935,7 +958,13 @@
         if (d.holidayLabel) body += '<span class="cp-line">공휴일 · ' + esc(d.holidayLabel) + '</span>';
       }
     } else if (d.shift === '주' || d.shift === '야' || d.shift === '당') {
-      body += '<span class="badge big shift-' + d.shift + '">' + d.label + '</span><span class="time">' + C.shiftTimeText(d.shift) + ' · 기본 ' + (d.baseMin / 60) + '시간</span>';
+      var leaveLabel = fullLeaveLabel(d);
+      if (leaveLabel) {
+        // v21: 전일 복무일 — 큰 배지는 복무 배지, 옆에 원래 근무 정보를 보조 텍스트로
+        body += '<span class="badge big shift-leave">' + esc(leaveLabel) + '</span><span class="time">원래 ' + esc(d.label) + ' · ' + C.shiftTimeText(d.shift) + ' · 기본 ' + (d.baseMin / 60) + '시간</span>';
+      } else {
+        body += '<span class="badge big shift-' + d.shift + '">' + d.label + '</span><span class="time">' + C.shiftTimeText(d.shift) + ' · 기본 ' + (d.baseMin / 60) + '시간</span>';
+      }
       var cp = C.getCounterpart(date, mode, schedOf());
       if (cp.text) body += '<span class="cp-line' + (cp.type === 'center' ? ' cp-t' + cp.centerTeam : '') + '">' + esc(cp.text) + '</span>';
     } else {
@@ -2228,7 +2257,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v20';
+  var APP_VERSION = 'v21';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;

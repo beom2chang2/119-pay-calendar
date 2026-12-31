@@ -44,8 +44,8 @@ def static_checks():
     css = read("styles.css")
     calc = read("calc.js")
 
-    ok("CACHE_NAME = 'pay119-v20'" in sw, "sw.js 캐시 이름 pay119-v20")
-    ok("pay119-v18" not in sw and "pay119-v19" not in sw, "sw.js에 예전 캐시 이름 잔재 없음")
+    ok("CACHE_NAME = 'pay119-v21'" in sw, "sw.js 캐시 이름 pay119-v21")
+    ok("pay119-v18" not in sw and "pay119-v19" not in sw and "pay119-v20" not in sw, "sw.js에 예전 캐시 이름 잔재 없음")
     ok("cache: 'no-store'" in sw, "sw.js 네트워크 요청 no-store(네트워크 우선)")
     ok("ignoreSearch: true" in sw, "sw.js 캐시 찾을 때 ?v= 쿼리 무시")
     ok("self.skipWaiting()" in sw, "sw.js install에서 skipWaiting")
@@ -54,10 +54,10 @@ def static_checks():
     ok("req.mode === 'navigate'" in sw, "sw.js 페이지 이동 요청 처리")
     ok("self.addEventListener('message'" in sw, "sw.js 페이지 메시지(SKIP_WAITING) 처리")
 
-    ok('href="styles.css?v=20"' in html, "index.html styles.css?v=20")
-    ok('src="calc.js?v=20"' in html, "index.html calc.js?v=20")
-    ok('src="app.js?v=20"' in html, "index.html app.js?v=20")
-    ok('?v=18' not in html and '?v=19' not in html, "index.html에 ?v=18·19 잔재 없음")
+    ok('href="styles.css?v=21"' in html, "index.html styles.css?v=21")
+    ok('src="calc.js?v=21"' in html, "index.html calc.js?v=21")
+    ok('src="app.js?v=21"' in html, "index.html app.js?v=21")
+    ok('?v=18' not in html and '?v=19' not in html and '?v=20' not in html, "index.html에 ?v=18·19·20 잔재 없음")
     ok('data-theme="charcoal"' in html, "index.html <html data-theme=charcoal>(첫 화면 기본 다크)")
     ok('<meta name="theme-color" content="#101318">' in html, "index.html theme-color = 미드나잇 차콜 배경")
     ok('class="brand-icon"' in html and '<h1>119근무수당</h1>' in html, "index.html 앱 아이콘·앱 이름(119근무수당) 유지")
@@ -65,7 +65,7 @@ def static_checks():
     ok("updateViaCache: 'none'" in app, "app.js updateViaCache: 'none'")
     ok("'controllerchange'" in app, "app.js controllerchange 자동 새로고침")
     ok("'visibilitychange'" in app, "app.js 화면 복귀 시 업데이트 확인")
-    ok("APP_VERSION = 'v20'" in app, "app.js 버전 v20 표시")
+    ok("APP_VERSION = 'v21'" in app, "app.js 버전 v21 표시")
     ok("swReloading" in app, "app.js 이중 새로고침 방지 플래그(swReloading)")
 
     # v13 — 모드 탭 이름 4조 / 3조 / 내근, 4조 근무형태(주야비휴·당비비비)
@@ -167,7 +167,7 @@ def static_checks():
     ok("function shiftInk(key, bg)" in app and "root.style.setProperty('--c-' + key + '-ink', ink);" in app, "app.js --c-*-ink 주입")
     for cls, var in (("shift-주", "day"), ("shift-야", "night"), ("shift-당", "duty")):
         ok(".badge.%s, .badge.c-%s { background: var(--c-%s); color: var(--c-%s-ink); }" % (cls, var, var, var) in css, "styles.css 배지 %s → --c-%s/-ink" % (cls, var))
-    ok(".badge.c-leave { background: var(--c-leave); color: var(--c-leave-ink); }" in css, "styles.css 복무·휴가 배지 --c-leave/-ink")
+    ok(".badge.c-leave, .badge.shift-leave { background: var(--c-leave); color: var(--c-leave-ink); }" in css, "styles.css 복무·휴가 배지 --c-leave/-ink")
     ok(".badge.c-standby { background: var(--c-standby); color: var(--c-standby-ink); }" in css, "styles.css 대기·추가 배지 --c-standby/-ink")
     ok("COLOR_KEYS = [['day', '주간근무'], ['night', '야간근무'], ['duty', '당직근무'], ['leave', '복무·휴가'], ['standby', '대기·추가근무']];" in app, "app.js 근무 색상 라벨 5종(주간근무·야간근무·당직근무·복무·휴가·대기·추가근무)")
     ok("color: var(--c-duty); }" not in css and "color: var(--c-day); }" not in css and "color: var(--c-night); }" not in css, "styles.css 밝은 근무 색을 글자색으로 직접 쓰는 곳 없음")
@@ -403,7 +403,7 @@ def static_checks():
     ok(".mo-row .mo-btn:disabled { opacity: .32; cursor: default; }" in css, "styles.css 비활성 버튼 표시")
 
     # ---------- v20: 사용성(UI/UX) 개선 ----------
-    ok("pay119-v20" in sw, "v20 sw 캐시 이름 pay119-v20")
+    ok("pay119-v21" in sw, "v21 sw 캐시 이름 pay119-v21")
     ok('interactive-widget=resizes-content' in html, "v20 index.html viewport interactive-widget(키보드 대응)")
     ok('id="onboardBanner"' in html and 'id="quickStrip"' in html and 'id="toolbarMeta"' in html and 'id="transitionGuide"' in html, "v20 index.html 새 영역(첫 사용 안내·3칸 카드·팀·계급·전환 안내)")
     ok("[hidden] { display: none !important; }" in css, "v20 styles.css hidden 속성 강제 숨김")
@@ -435,6 +435,21 @@ def static_checks():
     ok("askCtx.closing" in app and "if (askCtx.resolve && !askCtx.closing) settleAsk(false);" in app, "v20 두 단계 확인 대화상자 closing 보호(비동기 close 이벤트)")
     ok("modalBody').addEventListener('focusin'" in app and "scrollIntoView({ block: 'center', behavior: 'smooth' })" in app, "v20 모바일 키보드 대응 — 초점 입력칸을 시트 가운데로 스크롤")
     ok("보고 있는 달의 예상 수당·연가·다음 근무를 월 선택 바로 아래 3칸 카드로" in app, "v20 quick strip 주석")
+
+    # ---------- v21: 전일 복무 배지 교체 ----------
+    ok("function fullLeaveLabel(d)" in app and "d.baseMin > 0 && d.lostMin >= d.baseMin" in app and "s.scope === '전일'" in app, "v21 app.js 전일 복무 판정 헬퍼(fullLeaveLabel)")
+    ok("if (!(d.shift === '주' || d.shift === '야' || d.shift === '당')) return '';" in app, "v21 헬퍼는 주간·야간·당직 근무일에서만 동작")
+    ok("return types.join('·');" in app, "v21 복무명 중복 제거 후 '·' 연결")
+    ok("'<span class=\"badge shift-leave' + (leaveLabel.length >= 4 ? ' long' : '') + '\">' + esc(leaveLabel) + '</span>'" in app, "v21 달력 전일 복무 배지 shift-leave(긴 복무명은 long)")
+    ok("if (!leaveLabel) {\n          var types = [];" in app, "v21 전일 복무일에는 .mini.leave 중복 출력 안 함(부분 복무는 유지)")
+    ok("ariaTxt = d.label + '(전일 ' + leaveLabel + ')';" in app, "v21 aria-label 주간(전일 연가) 형식")
+    ok("'<span class=\"badge big shift-leave\">' + esc(leaveLabel) + '</span><span class=\"time\">원래 ' + esc(d.label) + ' · ' + C.shiftTimeText(d.shift) + ' · 기본 ' + (d.baseMin / 60) + '시간</span>'" in app, "v21 상세 모달 전일 복무 큰 배지 + 원래 근무 보조 텍스트")
+    ok(".badge.c-leave, .badge.shift-leave { background: var(--c-leave); color: var(--c-leave-ink); }" in css, "v21 styles.css 복무 배지 색(--c-leave/--c-leave-ink)")
+    ok(".cal-cell .badge.shift-leave {" in css and ".cal-cell .badge.shift-leave.long { font-size: 9.5px; letter-spacing: -0.02em; }" in css, "v21 styles.css 달력 복무 배지 한 줄·높이(20px) 유지·긴 이름 축소")
+    ok(".cal-cell .badge.shift-leave { line-height: 24px; min-height: 24px; padding: 0 3px; }" in css and ".cal-cell .badge.shift-leave.long { font-size: 11px; }" in css, "v21 styles.css 데스크톱 복무 배지 높이(24px)·글자 크기")
+    m_sl = re.search(r"\.cal-cell \.badge\.shift-leave \{([^}]*)\}", css)
+    sl_rule = m_sl.group(1) if m_sl else ""
+    ok("text-overflow: ellipsis" in sl_rule and "white-space: nowrap" in sl_rule and "text-align: center" in sl_rule, "v21 styles.css 전일 복무 배지 가운데 정렬·말줄임")
 
     print("\n■ 정적 점검(서비스 워커·버전 표기·v18 테마/CSS)")
     if failures:

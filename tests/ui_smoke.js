@@ -309,7 +309,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v20', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v21', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -1507,7 +1507,7 @@
   has(E('modalBody'), '연차 · 공동근무', 'v20 ④ 연차·공동근무');
   has(E('modalBody'), '내보내기 · 백업', 'v20 ⑤ 내보내기·백업');
   has(E('modalBody'), '앱 버전', 'v20 ⑤ 앱 버전');
-  has(E('modalBody'), '버전 v20', 'v20 ⑤ 버전 v20');
+  has(E('modalBody'), '버전 v21', 'v20 ⑤ 버전 v20');
   has(E('modalBody'), '데이터 초기화', 'v20 ⑤ 데이터 초기화');
   // 그룹 펼침 상태 저장 — openSettingsGroup('look') 후에도 ① 은 그대로, ② 열림
   App.openSettingsGroup('look');
@@ -1544,6 +1544,115 @@
   App.dismissOnboard();
   ok(E('onboardBanner').hidden === true, 'v20 닫은 뒤 다시 그려도 안내 배너 숨김');
   // 19-9) 두 단계 확인 대화상자 — close 이벤트가 다음 대화상자를 닫지 않도록 closing 표시
+
+  console.log('\n■ UI 20. v21 — 전일 복무 배지 교체(주간→연가 · 야간→병가/교육 · 당직→연가 · 반일 유지 · 특별휴가 · 상세 모달)');
+  App.setTeam(1); App.jumpMonth(2027, 1); switchTab('office');
+  function firstShiftDate(cls, skip) {
+    var cells = cellsOf(), found = 0;
+    for (var i = 0; i < cells.length; i++) {
+      var m = /data-date="(\d{4}-\d{2}-\d{2})"/.exec(cells[i]);
+      if (!m) continue;
+      if (cells[i].indexOf('<span class="badge shift-' + cls + '">') >= 0) {
+        if (found === (skip || 0)) return m[1];
+        found++;
+      }
+    }
+    return '';
+  }
+  var dDayLeave = firstShiftDate('주', 0);
+  var dDaySpecial = firstShiftDate('주', 1);
+  var dDayHalf = firstShiftDate('주', 2);
+  var dDayTime = firstShiftDate('주', 3);
+  var dNightSick = firstShiftDate('야', 0);
+  var dNightEdu = firstShiftDate('야', 1);
+  var dDutyLeave = firstShiftDate('당', 0);
+  ok(!!dDayLeave && !!dDaySpecial && !!dDayHalf && !!dDayTime && !!dNightSick && !!dNightEdu && !!dDutyLeave, 'v21 대상 근무일 확보(주간 4일·야간 2일·당직 1일): ' + [dDayLeave, dDaySpecial, dDayHalf, dDayTime, dNightSick, dNightEdu, dDutyLeave].join(','));
+  function addAtt21(date, type, scopeVal, start, end) {
+    App.showAttendanceForm(date);
+    E('attType').value = type;
+    if (scopeVal) E('attScope').value = scopeVal;
+    App.syncAttendanceForm();
+    if (start) E('attStart').value = start;
+    if (end) E('attEnd').value = end;
+    App.saveAttendance(evt(), date, null);
+    E('modalClose')._listeners.click[0]();
+  }
+  // 20-1) 주간 전일 연가 → 주간 배지 대신 복무 배지 '연가', 아래 .mini.leave 없음
+  addAtt21(dDayLeave, '연가', '전일');
+  var c21a = cellOf(dDayLeave);
+  has(c21a, '<span class="badge shift-leave">연가</span>', 'v21 주간 전일 연가 — 큰 배지 연가(.shift-leave)');
+  hasNot(c21a, 'shift-주', 'v21 주간 전일 연가 — 주간 배지 없음');
+  hasNot(c21a, 'mini leave', 'v21 주간 전일 연가 — 아래 .mini.leave 중복 없음');
+  has(c21a, '<span class="cp cp-t', 'v21 주간 전일 연가 — 상대팀 .cp 표시 유지');
+  ok(c21a.indexOf('<span class="badge shift-leave">연가</span>') < c21a.indexOf('<span class="cp '), 'v21 주간 전일 연가 — 배지 자리 바로 다음 .cp');
+  has(c21a, 'aria-label="' + dDayLeave + ' 주간(전일 연가) 상세"', 'v21 aria-label — 원래 근무와 복무 함께 읽힘');
+  App.openDay(dDayLeave);
+  has(E('modalBody'), '<span class="badge big shift-leave">연가</span>', 'v21 상세 모달 — 큰 배지 연가');
+  has(E('modalBody'), '<span class="time">원래 주간 · 09:00~18:00 · 기본 9시간</span>', 'v21 상세 모달 — 원래 주간 보조 텍스트');
+  hasNot(E('modalBody'), 'badge big shift-주', 'v21 상세 모달 — 주간 큰 배지 없음');
+  has(E('modalBody'), '− 복무·지각 차감</span><span>9시간 (540분)</span>', 'v21 상세 모달 — 복무 차감 540분 그대로');
+  E('modalClose')._listeners.click[0]();
+  // 20-2) 야간 전일 병가 / 교육 → 큰 배지 병가·교육, 야간 배지 없음
+  addAtt21(dNightSick, '병가', '전일');
+  var c21b = cellOf(dNightSick);
+  has(c21b, '<span class="badge shift-leave">병가</span>', 'v21 야간 전일 병가 — 큰 배지 병가');
+  hasNot(c21b, 'shift-야', 'v21 야간 전일 병가 — 야간 배지 없음');
+  hasNot(c21b, 'mini leave', 'v21 야간 전일 병가 — .mini.leave 없음');
+  addAtt21(dNightEdu, '교육', '전일');
+  var c21c = cellOf(dNightEdu);
+  has(c21c, '<span class="badge shift-leave">교육</span>', 'v21 야간 전일 교육 — 큰 배지 교육');
+  hasNot(c21c, 'shift-야', 'v21 야간 전일 교육 — 야간 배지 없음');
+  App.openDay(dNightEdu);
+  has(E('modalBody'), '<span class="time">원래 야간 · 18:00~익일 09:00 · 기본 15시간</span>', 'v21 상세 모달 — 야간 교육 원래 야간(15시간) 보조 텍스트');
+  E('modalClose')._listeners.click[0]();
+  // 20-3) 당직 전일 연가 → 큰 배지 연가, 당직 배지 없음
+  addAtt21(dDutyLeave, '연가', '전일');
+  var c21d = cellOf(dDutyLeave);
+  has(c21d, '<span class="badge shift-leave">연가</span>', 'v21 당직 전일 연가 — 큰 배지 연가');
+  hasNot(c21d, 'shift-당', 'v21 당직 전일 연가 — 당직 배지 없음');
+  hasNot(c21d, 'mini leave', 'v21 당직 전일 연가 — .mini.leave 없음');
+  App.openDay(dDutyLeave);
+  has(E('modalBody'), '<span class="time">원래 당직 · 09:00~익일 09:00 · 기본 24시간</span>', 'v21 상세 모달 — 당직 전일 연가 원래 당직(24시간)');
+  E('modalClose')._listeners.click[0]();
+  // 20-4) 반일·시간 단위 연가 → 주간 배지 유지 + 아래 .mini.leave
+  addAtt21(dDayHalf, '연가', '반일|오전');
+  var c21e = cellOf(dDayHalf);
+  has(c21e, '<span class="badge shift-주">주간</span>', 'v21 주간 반일 연가 — 주간 배지 유지');
+  has(c21e, '<span class="mini leave">연가</span>', 'v21 주간 반일 연가 — 아래 .mini.leave 표시');
+  hasNot(c21e, 'shift-leave', 'v21 주간 반일 연가 — 복무 배지로 바뀌지 않음');
+  addAtt21(dDayTime, '연가', '시간', '14:00', '18:00');
+  var c21f = cellOf(dDayTime);
+  has(c21f, '<span class="badge shift-주">주간</span>', 'v21 주간 시간 단위 연가 — 주간 배지 유지');
+  has(c21f, '<span class="mini leave">연가</span>', 'v21 주간 시간 단위 연가 — 아래 .mini.leave 표시');
+  hasNot(c21f, 'shift-leave', 'v21 주간 시간 단위 연가 — 복무 배지로 바뀌지 않음');
+  App.openDay(dDayHalf);
+  has(E('modalBody'), '<span class="badge big shift-주">주간</span><span class="time">09:00~18:00 · 기본 9시간</span>', 'v21 반일 연가 상세 모달 — 큰 배지 주간 유지(원래 근무)');
+  E('modalClose')._listeners.click[0]();
+  // 20-5) 특별휴가(4글자) — long 클래스, 31일 .cp 정렬 구조 유지
+  addAtt21(dDaySpecial, '특별휴가', '전일');
+  var c21g = cellOf(dDaySpecial);
+  has(c21g, '<span class="badge shift-leave long">특별휴가</span>', 'v21 주간 전일 특별휴가 — 긴 복무명 long 클래스');
+  hasNot(c21g, 'shift-주', 'v21 주간 전일 특별휴가 — 주간 배지 없음');
+  hasNot(c21g, 'mini leave', 'v21 주간 전일 특별휴가 — .mini.leave 없음');
+  var cells21 = cellsOf(), aligned21 = 0, cover21 = 0;
+  cells21.forEach(function (c) {
+    if (/<span class="badge shift-[^"]+"[^>]*>[^<]*<\/span><span class="cp cp-t\d">센\d팀<\/span>/.test(c)) aligned21++;
+    if (c.indexOf('data-date="' + dDaySpecial + '"') >= 0 && /<span class="badge shift-leave long">특별휴가<\/span><span class="cp cp-t\d">센\d팀<\/span>/.test(c)) cover21++;
+  });
+  ok(cells21.length === 31 && aligned21 === 31, 'v21 특별휴가 포함 31일 모두 배지 자리 바로 뒤 .cp(센N팀): ' + aligned21 + '/31');
+  ok(cover21 === 1, 'v21 특별휴가 배지도 .cp 바로 위 자리 유지');
+  ok((E('calGrid')._html.match(/class="mini leave"/g) || []).length === 2, 'v21 .mini.leave 는 부분 복무 2일(반일·시간)에만 표시');
+  ok((E('calGrid')._html.match(/class="badge shift-leave/g) || []).length === 5, 'v21 복무 배지 shift-leave 5일(연가·병가·교육·연가·특별휴가)');
+  // 20-6) 정리 — 등록한 복무 삭제 후 원래 배지 복귀
+  [dDayLeave, dDaySpecial, dDayHalf, dDayTime, dNightSick, dNightEdu, dDutyLeave].forEach(function (dt) {
+    var d21 = S().data[dt];
+    if (d21 && d21.attendance) d21.attendance.slice().forEach(function (e21) { App.deleteAttendance(dt, e21.id); answerAsk(true); });
+  });
+  App.jumpMonth(2027, 1);
+  has(cellOf(dDayLeave), '<span class="badge shift-주">주간</span>', 'v21 정리 후 주간 전일 연가 날짜 주간 배지 복귀');
+  has(cellOf(dDaySpecial), '<span class="badge shift-주">주간</span>', 'v21 정리 후 특별휴가 날짜 주간 배지 복귀');
+  has(cellOf(dDutyLeave), '<span class="badge shift-당">당직</span>', 'v21 정리 후 당직 전일 연가 날짜 당직 배지 복귀');
+  ok((E('calGrid')._html.match(/class="badge shift-leave/g) || []).length === 0, 'v21 정리 후 복무 배지 0일');
 
   console.log('\n================================================');
   console.log('UI 통과 ' + passed + '건' + (failed ? ', 실패 ' + failed + '건' : ''));

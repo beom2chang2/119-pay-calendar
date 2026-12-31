@@ -132,13 +132,13 @@ var passed = 0, failures = [];
 function ok(c, m) { if (c) { passed++; } else { failures.push(m); console.log('  ✗ ' + m); } }
 function body(p) { return __result ? __result._body : null; }
 function status(p) { return __result ? __result.status : null; }
-function cached(p) { var c = __cache['pay119-v20'] || {}; return c[url(p)] ? c[url(p)]._body : null; }
+function cached(p) { var c = __cache['pay119-v21'] || {}; return c[url(p)] ? c[url(p)]._body : null; }
 
 console.log('\n■ SW 1. install — 캐시 생성 · skipWaiting');
 var installEv = { waits: [], waitUntil: function (p) { this.waits.push(p); } };
 (__handlers['install'] || []).forEach(function (fn) { fn(installEv); });
 __drain();
-ok(!!__cache['pay119-v20'], 'install 후 pay119-v20 캐시 생성');
+ok(!!__cache['pay119-v21'], 'install 후 pay119-v21 캐시 생성');
 ok(cached('index.html') === 'pre:./index.html', 'install에서 index.html을 캐시에 담음');
 ok(self.__skipped === true, 'install에서 skipWaiting 호출');
 
@@ -166,8 +166,8 @@ ok(body() === 'body{color:red}', '오프라인이면 ?v=8 요청도 캐시된 CS
 runFetch(get(url('app.js')));
 __drain();
 ok(body() === 'pre:./app.js', '오프라인이면 캐시된 JS로 응답');
-delete __cache['pay119-v20'][url('app.js')];       /* install 때 담은 사본을 지워 쿼리 붙은 사본만 남김 */
-__cache['pay119-v20'][url('app.js?v=8')] = new Res('// v8');
+delete __cache['pay119-v21'][url('app.js')];       /* install 때 담은 사본을 지워 쿼리 붙은 사본만 남김 */
+__cache['pay119-v21'][url('app.js?v=8')] = new Res('// v8');
 runFetch(get(url('app.js')));
 __drain();
 ok(body() === '// v8', '오프라인이면 쿼리 없는 요청도 ?v= 캐시 사본으로 응답');
@@ -201,7 +201,7 @@ __slow = true;
 runFetch(get(url('calc.js?v=8')));
 __drain();
 ok(__result === null, '느린 네트워크에서는 곧바로 응답하지 않고 기다림');
-__cache['pay119-v20'][url('calc.js?v=8')] = new Res('// cached calc');
+__cache['pay119-v21'][url('calc.js?v=8')] = new Res('// cached calc');
 __fireTimers();
 __drain();
 ok(body() === '// cached calc', '4초가 지나면 캐시된 파일로 응답');
@@ -219,24 +219,26 @@ var oldCss = new Res('old');
 var evOpen = null;
 caches.open('pay119-v7').then(function (c) { c.put({ url: url('styles.css') }, oldCss); });
 caches.open('pay119-v18').then(function (c) { c.put({ url: url('app.js') }, oldCss); });
+caches.open('pay119-v20').then(function (c) { c.put({ url: url('app.js') }, oldCss); });
 __drain();
 var actEv = { waits: [], waitUntil: function (p) { this.waits.push(p); } };
 (__handlers['activate'] || []).forEach(function (fn) { fn(actEv); });
 __drain();
 ok(!__cache['pay119-v7'], 'activate에서 예전 캐시(pay119-v7) 삭제');
-ok(!__cache['pay119-v18'], 'activate에서 직전 캐시(pay119-v18) 삭제');
-ok(!!__cache['pay119-v20'], 'activate 후에도 현재 캐시(pay119-v20)는 유지');
+ok(!__cache['pay119-v18'], 'activate에서 예전 캐시(pay119-v18) 삭제');
+ok(!__cache['pay119-v20'], 'activate에서 직전 캐시(pay119-v20) 삭제');
+ok(!!__cache['pay119-v21'], 'activate 후에도 현재 캐시(pay119-v21)는 유지');
 ok(self.__claimed === true, 'activate에서 clients.claim 호출');
 
 console.log('\n■ SW 9. 페이지 메시지 — CLEAR_CACHES · SKIP_WAITING');
 var msgEv = { data: { type: 'SKIP_WAITING' }, waits: [], waitUntil: function (p) { this.waits.push(p); } };
 (__handlers['message'] || []).forEach(function (fn) { fn(msgEv); });
 ok(self.__skipped === true, 'SKIP_WAITING 메시지 처리');
-delete __cache['pay119-v20'];
+delete __cache['pay119-v21'];
 msgEv = { data: { type: 'CLEAR_CACHES' }, waits: [], waitUntil: function (p) { this.waits.push(p); } };
 (__handlers['message'] || []).forEach(function (fn) { fn(msgEv); });
 __drain();
-ok(!!__cache['pay119-v20'] && cached('index.html') === 'pre:./index.html', 'CLEAR_CACHES 후 앱 파일을 다시 채움');
+ok(!!__cache['pay119-v21'] && cached('index.html') === 'pre:./index.html', 'CLEAR_CACHES 후 앱 파일을 다시 채움');
 
 console.log('\n================================================');
 console.log('SW 통과 ' + passed + '건' + (failures.length ? ', 실패 ' + failures.length + '건' : ''));

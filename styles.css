@@ -272,11 +272,17 @@ ul { margin: 0; padding: 0; list-style: none; }
 .badge.shift-주, .badge.c-day { background: var(--c-day); color: var(--c-day-ink); }
 .badge.shift-야, .badge.c-night { background: var(--c-night); color: var(--c-night-ink); }
 .badge.shift-당, .badge.c-duty { background: var(--c-duty); color: var(--c-duty-ink); }
-.badge.c-leave { background: var(--c-leave); color: var(--c-leave-ink); }
+.badge.c-leave, .badge.shift-leave { background: var(--c-leave); color: var(--c-leave-ink); }
 .badge.c-standby { background: var(--c-standby); color: var(--c-standby-ink); }
 .badge.shift-비, .badge.shift-휴, .badge.shift-미 { background: var(--surface-3); color: var(--muted); }
 /* 비번·휴무일에도 근무 배지와 똑같은 높이의 빈 자리를 차지해 아래 팀 표시가 일렬로 정렬됩니다 */
 .badge.shift-empty { background: transparent; color: transparent; visibility: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; }
+/* v21 전일 복무 배지 — 근무 배지와 같은 높이(20px)를 지키고, 복무명이 길면(특별휴가 등) 글자만 줄여 한 줄에 맞춥니다 */
+.cal-cell .badge.shift-leave {
+  display: block; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: 0 2px; line-height: 20px; min-height: 20px;
+}
+.cal-cell .badge.shift-leave.long { font-size: 9.5px; letter-spacing: -0.02em; }
 .badge.big { width: auto; display: inline-flex; font-size: 15px; padding: 5px 12px; border-radius: 10px; min-height: 0; }
 .badge.lg-badge { width: auto; display: inline-flex; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 5px; min-height: 0; }
 
@@ -324,6 +330,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   .badge { font-size: 14px; font-weight: 700; padding: 3px 5px; min-height: 24px; border-radius: 8px; }
   .badge.big { font-size: 15px; padding: 5px 12px; border-radius: 10px; min-height: 0; }
   .badge.lg-badge { font-size: 11px; padding: 1px 7px; border-radius: 5px; min-height: 0; }
+  .cal-cell .badge.shift-leave { line-height: 24px; min-height: 24px; padding: 0 3px; }
+  .cal-cell .badge.shift-leave.long { font-size: 11px; }
   .cal-cell .cp { font-size: 11px; font-weight: 500; bottom: 5px; }
   .mini { font-size: 10.5px; }
   .cal-cell .ev { font-size: 10px; }
