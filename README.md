@@ -18,7 +18,7 @@
 | `calc.js` | 순수 계산 엔진 (근무표·공휴일·복무·공동근무·수당·내근·반복일정·CSV/XLSX) |
 | `app.js` | 화면·localStorage 저장·달력·모달·설정·내보내기 |
 | `manifest.webmanifest` | PWA 매니페스트 (앱 이름·아이콘·standalone) |
-| `sw.js` | 서비스 워커 (오프라인 캐시) |
+| `sw.js` | 서비스 워커 — HTML·CSS·JS는 **네트워크 우선**(늘 최신 파일, 오프라인이면 캐시), 아이콘은 캐시 우선 |
 | `icons/icon-192.png`, `icons/icon-512.png` | 앱 아이콘 (달력+119 배지) |
 | `icons/make_icons.py` | 아이콘 생성 스크립트 (Pillow) |
 | `tests/calc.test.mjs` | 계산 엔진 단위 테스트 (Node 18+ ESM) |
@@ -182,7 +182,18 @@ npx serve .
 
 ---
 
-## 7. 테스트
+## 7. 앱 업데이트 (아이폰 홈 화면 앱 포함)
+
+홈 화면에 설치한 앱이 예전 화면에 머물지 않도록 다음이 들어 있습니다.
+
+- `sw.js`는 앱 껍데기(HTML·CSS·JS·매니페스트)를 **네트워크 우선**으로 받아 옵니다(`cache: 'no-store'`, 실패·4초 지연이면 캐시). 아이콘·이미지만 캐시 우선 + 뒤에서 갱신.
+- `app.js`는 `sw.js`를 `updateViaCache: 'none'`으로 등록하고, 앱으로 돌아올 때(`visibilitychange`)마다 `reg.update()`로 새 버전을 확인합니다. 새 워커가 화면을 넘겨받으면(`controllerchange`) **한 번만** 새로고침합니다(첫 설치 때는 깜빡이지 않음).
+- ⚙ 설정 → **앱 버전**(`버전 v8 · 자동 업데이트 지원`)과 **최신 버전 확인** 버튼: 캐시(`pay119-*`)를 비우고 워커를 새로 확인한 뒤 화면을 새로 고칩니다.
+- 파일을 고쳐 배포할 때는 `sw.js`의 `CACHE_NAME`(`pay119-v8`)과 `index.html`의 `?v=` 숫자를 함께 올려 주세요.
+
+---
+
+## 8. 테스트
 
 ```bash
 cd apps/119-pay-calendar
@@ -205,7 +216,7 @@ python3 icons/make_icons.py
 
 ---
 
-## 8. 개인정보 · 한계
+## 9. 개인정보 · 한계
 
 - 이 앱은 서버·계정·분석 도구가 없습니다. 입력한 내용은 그 브라우저의 `localStorage`(키 `pay119.v1`)에만 남습니다.
 - 브라우저 캐시/사이트 데이터를 지우면 기록도 사라지므로, 가끔 **백업 JSON 저장**을 권합니다.

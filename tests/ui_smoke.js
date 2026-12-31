@@ -262,6 +262,11 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
+  has(E('modalBody'), '버전 v8', '설정에 앱 버전 표시');
+  has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
+  has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
+  has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
+  ok(typeof App.checkForUpdate === 'function', 'App.checkForUpdate 공개');
   var rateInputs = E('modalBody').querySelectorAll('input[data-rate]');
   ok(rateInputs.length === 18, '단가 입력칸 18개(6계급 × 3)');
   E('setRank').value = '소방위'; E('setRateYear').value = '2027';
@@ -353,6 +358,17 @@
   App.setRank('소방교');
   App.changeRateYearView('2027');
   ok(S().settings.rank === '소방교' && S().settings.rateYear === 2027, '계급 테스트 후 소방교·2027년으로 되돌림');
+  E('modalClose')._listeners.click[0]();
+
+  console.log('\n■ UI 7-3. 최신 버전 확인 버튼 — 오프라인 안내');
+  E('btnSettings')._listeners.click[0]();
+  navigator.onLine = false;
+  App.checkForUpdate();
+  has(E('toast'), '오프라인 상태입니다', '오프라인이면 최신 버전 확인 안내 토스트');
+  navigator.onLine = true;
+  App.checkForUpdate();
+  has(E('toast'), '최신 버전을 확인하는 중입니다', '온라인이면 확인 중 안내 토스트');
+  if (typeof __drainJobs === 'function') __drainJobs();
   E('modalClose')._listeners.click[0]();
 
   console.log('\n■ UI 8. 전체 초기화(2단계 인앱 확인)');

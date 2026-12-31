@@ -1122,6 +1122,12 @@
       '<button type="button" class="btn" onclick="App.pickImport()">백업 불러오기</button></div>' +
       '<p class="hint">기기를 바꾸거나 브라우저 캐시를 지우기 전에 백업 JSON을 꼭 저장해 두세요.</p></div>';
 
+    // 4-2) 앱 버전 · 최신 버전 확인
+    html += '<div class="settings-block"><h3>앱 버전</h3>' +
+      '<div class="version-row"><span class="version-line">버전 ' + esc(APP_VERSION) + ' · 자동 업데이트 지원</span>' +
+      '<button type="button" class="btn sm" onclick="App.checkForUpdate()">최신 버전 확인</button></div>' +
+      '<p class="hint">앱을 열어 둔 채로 새 버전을 내보내면, 다시 열 때 자동으로 최신 화면을 받아 옵니다. 그래도 예전 화면이 보이면 인터넷이 연결된 상태에서 <b>최신 버전 확인</b>을 눌러 주세요.</p></div>';
+
     // 5) 설치 안내 · 초기화
     html += '<div class="settings-block"><h3>홈 화면에 앱처럼 설치</h3><p class="hint">· 안드로이드 크롬: 주소창 오른쪽 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b><br>· 아이폰 사파리: 공유(□↑) → <b>홈 화면에 추가</b><br>· 설치 후에는 인터넷 없이도 작동합니다.</p></div>';
     html += '<div class="settings-block"><h3>데이터 초기화</h3><p class="hint">모든 기록(일정·복무·추가근무·설정)이 이 브라우저에서 삭제됩니다. 되돌릴 수 없어요.</p>' +
@@ -1415,7 +1421,8 @@
     saveDisplaySettings: saveDisplaySettings, resetColors: resetColors,
     saveScheduleSettings: saveScheduleSettings, resetSchedules: resetSchedules,
     addExtraHoliday: addExtraHoliday, removeExtraHoliday: removeExtraHoliday,
-    exportXlsx: exportXlsx, exportCsvAll: exportCsvAll, exportBackup: exportBackup, pickImport: pickImport, resetAll: resetAll
+    exportXlsx: exportXlsx, exportCsvAll: exportCsvAll, exportBackup: exportBackup, pickImport: pickImport, resetAll: resetAll,
+    checkForUpdate: checkForUpdate
   };
 
   /* ------------------------------------------------------------------ *
@@ -1445,18 +1452,108 @@
     }
   }
 
-  function registerSW() {
+  /* ------------------------------------------------------------------ *
+   * 서비스 워커 등록 · 자동 업데이트
+   *   아이폰 홈 화면 앱은 한동안 닫아 두면 예전 캐시 화면이 그대로 남기 쉽습니다.
+   *   · 등록할 때 updateViaCache:'none' → sw.js 자체도 늘 서버에서 새로 확인
+   *   · 앱으로 돌아올 때(visibilitychange)마다 reg.update()로 새 버전 확인
+   *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
+   *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
+   * ------------------------------------------------------------------ */
+  var APP_VERSION = 'v8';
+  var CACHE_PREFIX = 'pay119-';
+  var swReg = null;
+  var swReloading = false;
+  var swHadController = false;
+  var swLastUpdateTry = 0;
+  try { swHadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller); } catch (e) { }
+
+  function swSupported() {
     try {
-      if (!('serviceWorker' in navigator) || !navigator.serviceWorker || typeof navigator.serviceWorker.register !== 'function') return;
+      if (!('serviceWorker' in navigator) || !navigator.serviceWorker || typeof navigator.serviceWorker.register !== 'function') return false;
       var proto = (window.location && window.location.protocol) || '';
-      if (proto !== 'http:' && proto !== 'https:') return; /* file:// · pickle: 등에서는 등록 시도하지 않음 */
+      return proto === 'http:' || proto === 'https:'; /* file:// · pickle: 등에서는 등록하지 않음 */
+    } catch (e) { return false; }
+  }
+
+  // 새 워커 확인 — 5초 안에 이미 확인했으면 건너뜁니다(화면 전환마다 부르므로).
+  function updateSW(force) {
+    if (!swReg || typeof swReg.update !== 'function') return;
+    var now = Date.now();
+    if (!force && now - swLastUpdateTry < 5000) return;
+    swLastUpdateTry = now;
+    try {
+      var p = swReg.update();
+      if (p && typeof p.catch === 'function') p.catch(function () { });
+    } catch (e) { /* ignore */ }
+  }
+
+  function registerSW() {
+    if (!swSupported()) return;
+    try {
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        /* 처음 설치 때는 화면이 이미 최신이므로 깜빡이지 않게 넘어갑니다.
+           이미 워커가 잡고 있던 상태에서 바뀐 것(=업데이트)만 한 번 새로고침합니다. */
+        if (!swHadController) { swHadController = true; return; }
+        if (swReloading) return;
+        swReloading = true;
+        try { window.location.reload(); } catch (e) { }
+      });
+    } catch (e) { /* ignore */ }
+
+    try {
       window.addEventListener('load', function () {
         try {
-          var p = navigator.serviceWorker.register('sw.js');
-          if (p && typeof p.catch === 'function') p.catch(function () { /* 오프라인 파일:// 실행 등에서는 조용히 넘어감 */ });
+          var p = navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+          if (p && typeof p.then === 'function') {
+            p.then(function (reg) { swReg = reg; updateSW(true); })
+              .catch(function () { /* file:// 실행 등: 조용히 넘어감 */ });
+          } else if (p && typeof p.catch === 'function') {
+            p.catch(function () { });
+          }
         } catch (e) { /* 미니앱 웹뷰 등: 조용히 넘어감 */ }
       });
     } catch (e) { /* ignore */ }
+
+    try {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') updateSW(false);
+      });
+      window.addEventListener('pageshow', function () { updateSW(false); });
+      window.addEventListener('online', function () { updateSW(false); });
+    } catch (e) { /* ignore */ }
+  }
+
+  /* 앱 캐시(pay119-*)를 모두 지웁니다. */
+  function clearAppCaches() {
+    try {
+      if (!window.caches || typeof window.caches.keys !== 'function') return Promise.resolve(false);
+      return window.caches.keys().then(function (keys) {
+        var mine = keys.filter(function (k) { return String(k).indexOf(CACHE_PREFIX) === 0; });
+        return Promise.all(mine.map(function (k) { return window.caches.delete(k); })).then(function () { return true; });
+      }).catch(function () { return false; });
+    } catch (e) { return Promise.resolve(false); }
+  }
+
+  /* '최신 버전 확인' — 캐시를 비우고 서비스 워커를 새로 확인한 뒤 화면을 새로 고칩니다. */
+  function checkForUpdate() {
+    var online = (typeof navigator.onLine === 'boolean') ? navigator.onLine : true;
+    if (!online) { toast('오프라인 상태입니다. 인터넷에 연결한 뒤 다시 눌러 주세요'); return; }
+    toast('최신 버전을 확인하는 중입니다…');
+    var work = [clearAppCaches()];
+    if (swReg && typeof swReg.update === 'function') {
+      try {
+        var up = swReg.update();
+        if (up && typeof up.catch === 'function') up.catch(function () { });
+        work.push(up);
+      } catch (e) { /* ignore */ }
+    }
+    Promise.all(work).catch(function () { }).then(function () {
+      // 새로 받은 워커가 대기 중이면 바로 넘겨받게 하고, 화면을 새로 고칩니다.
+      try { if (swReg && swReg.waiting && typeof swReg.waiting.postMessage === 'function') swReg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) { }
+      swReloading = true;
+      try { setTimeout(function () { try { window.location.reload(); } catch (e) { } }, 250); } catch (e) { }
+    });
   }
 
   function init() {

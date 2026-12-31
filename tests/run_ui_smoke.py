@@ -25,6 +25,49 @@ def read(name):
     return open(os.path.join(ROOT, name), encoding="utf-8").read()
 
 
+def static_checks():
+    """화면 로직으로 확인하기 어려운 부분(서비스 워커·캐시 무효화 표기)을 파일 내용으로 점검한다."""
+    passed = 0
+    failures = []
+
+    def ok(cond, msg):
+        nonlocal passed
+        if cond:
+            passed += 1
+        else:
+            failures.append(msg)
+
+    sw = read("sw.js")
+    html = read("index.html")
+    app = read("app.js")
+
+    ok("CACHE_NAME = 'pay119-v8'" in sw, "sw.js 캐시 이름 pay119-v8")
+    ok("cache: 'no-store'" in sw, "sw.js 네트워크 요청 no-store(네트워크 우선)")
+    ok("ignoreSearch: true" in sw, "sw.js 캐시 찾을 때 ?v= 쿼리 무시")
+    ok("self.skipWaiting()" in sw, "sw.js install에서 skipWaiting")
+    ok("self.clients.claim()" in sw, "sw.js activate에서 clients.claim")
+    ok("caches.delete(k)" in sw, "sw.js activate에서 예전 캐시 삭제")
+    ok("req.mode === 'navigate'" in sw, "sw.js 페이지 이동 요청 처리")
+    ok("self.addEventListener('message'" in sw, "sw.js 페이지 메시지(SKIP_WAITING) 처리")
+
+    ok('href="styles.css?v=8"' in html, "index.html styles.css?v=8")
+    ok('src="calc.js?v=8"' in html, "index.html calc.js?v=8")
+    ok('src="app.js?v=8"' in html, "index.html app.js?v=8")
+
+    ok("updateViaCache: 'none'" in app, "app.js updateViaCache: 'none'")
+    ok("'controllerchange'" in app, "app.js controllerchange 자동 새로고침")
+    ok("'visibilitychange'" in app, "app.js 화면 복귀 시 업데이트 확인")
+    ok("APP_VERSION = 'v8'" in app, "app.js 버전 v8 표시")
+    ok("swReloading" in app, "app.js 이중 새로고침 방지 플래그(swReloading)")
+
+    print("\n■ 정적 점검(서비스 워커·버전 표기)")
+    if failures:
+        for f in failures:
+            print("  ✗ " + f)
+    print("정적 통과 %d건" % passed + (", 실패 %d건" % len(failures) if failures else ""))
+    return passed, len(failures)
+
+
 def main():
     ctx = quickjs.Context()
     ctx.add_callable("__print", lambda s: print(s, flush=True))
@@ -55,7 +98,8 @@ def main():
     ctx.eval(read("app.js"))
     ctx.eval(open(os.path.join(HERE, "ui_smoke.js"), encoding="utf-8").read())
     failed = ctx.eval("window.__TEST_FAILED || 0")
-    return 0 if failed == 0 else 1
+    _, static_failed = static_checks()
+    return 0 if failed == 0 and static_failed == 0 else 1
 
 
 if __name__ == "__main__":

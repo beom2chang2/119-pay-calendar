@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="119근무수당">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
 <div class="app">
@@ -90,7 +90,37 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 
-<script src="calc.js"></script>
-<script src="app.js"></script>
+<script src="calc.js?v=8"></script>
+<script src="app.js?v=8"></script>
+<!-- 버전 쿼리(?v=8)를 처리하지 못하는 실행 환경(일부 앱 웹뷰 등)을 위한 안전망:
+     버전이 붙은 파일이 로드되지 않으면 쿼리 없는 파일을 한 번 더 불러옵니다. -->
+<script>
+(function () {
+  function addScript(id, src) {
+    if (document.querySelector('script[data-plain="' + id + '"]')) return;
+    var s = document.createElement('script');
+    s.async = false; s.src = src;
+    s.setAttribute('data-plain', id);
+    (document.body || document.head).appendChild(s);
+  }
+  function ensureStyles() {
+    var links = document.querySelectorAll('link[rel="stylesheet"]');
+    var loaded = false;
+    for (var i = 0; i < links.length; i++) { try { if (links[i].sheet) { loaded = true; break; } } catch (e) { } }
+    if (!loaded) {
+      var l = document.createElement('link');
+      l.rel = 'stylesheet'; l.href = 'styles.css';
+      (document.head || document.body).appendChild(l);
+    }
+  }
+  function ensureScripts() {
+    if (!window.ShiftCalc) addScript('calc', 'calc.js');
+    if (!window.App) addScript('app', 'app.js');
+  }
+  function check() { try { ensureStyles(); ensureScripts(); } catch (e) { } }
+  if (document.readyState === 'complete') check();
+  else window.addEventListener('load', check);
+})();
+</script>
 </body>
 </html>
