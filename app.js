@@ -27,7 +27,9 @@
         colors: Object.assign({}, C.DEFAULT_COLORS),
         annualGrant: 21,
         jointMinutes: 30,
-        extraHolidays: {}
+        extraHolidays: {},
+        centerSchedule: C.normalizeCenterSchedule(C.DEFAULT_CENTER_SCHEDULE),
+        officeSchedule: C.normalizeOfficeSchedule(C.DEFAULT_OFFICE_SCHEDULE)
       },
       data: {},
       events: []
@@ -49,6 +51,9 @@
       });
       s.settings.colors = Object.assign({}, C.DEFAULT_COLORS, s.settings.colors || {});
       s.settings.extraHolidays = s.settings.extraHolidays && typeof s.settings.extraHolidays === 'object' ? s.settings.extraHolidays : {};
+      // 예전에 저장된 설정에는 없던 항목 — 없거나 잘못된 값이면 기본 근무표 기준으로 채웁니다.
+      s.settings.centerSchedule = C.normalizeCenterSchedule(s.settings.centerSchedule);
+      s.settings.officeSchedule = C.normalizeOfficeSchedule(s.settings.officeSchedule);
       s.data = s.data && typeof s.data === 'object' ? s.data : {};
       s.events = Array.isArray(s.events) ? s.events : [];
       if (!s.settings.teams[s.settings.mode === 'center' ? 'center' : 'office']) {
@@ -113,20 +118,26 @@
     if (s.mode === 'center') return s.teams.center || 1;
     return s.teams.office || 1;
   }
+  // 근무표 순환 기준(센터·상황실) — 계산 함수에는 항상 이 묶음으로 넘깁니다.
+  function schedOf() {
+    var s = state.settings;
+    return { centerSchedule: s.centerSchedule, officeSchedule: s.officeSchedule };
+  }
   function getCtx() {
     var s = state.settings;
     return {
       mode: s.mode, team: activeTeam(), rank: s.rank,
       rates: s.rates, rateYear: s.rateYear,
       holidays: C.mergeHolidays(s.extraHolidays),
-      data: state.data, jointMinutes: s.jointMinutes
+      data: state.data, jointMinutes: s.jointMinutes,
+      centerSchedule: s.centerSchedule, officeSchedule: s.officeSchedule
     };
   }
   function monthResult() { return C.computeMonth(view.year, view.month, getCtx()); }
   function getShiftForDate(date) {
     var s = state.settings;
     if (s.mode === 'desk') return null;
-    return C.getShift(date, s.mode, activeTeam());
+    return C.getShift(date, s.mode, activeTeam(), schedOf());
   }
   function ensureDaily(date) {
     var d = state.data[date];
@@ -220,17 +231,23 @@
   }
   function renderMonthLabel() { $('monthLabel').textContent = view.year + '년 ' + view.month + '월'; }
 
+  // 센터 순환 순서 안내 문구 (예: 2팀→3팀→1팀 순환)
+  function centerOrderText() {
+    return C.normalizeCenterSchedule(state.settings.centerSchedule).order
+      .map(function (t) { return t + '팀'; }).join('→') + ' 순환';
+  }
   function renderCounterpart() {
-    var mode = state.settings.mode;
+    var s = state.settings, mode = s.mode;
     var ym = view.year + '-' + pad2(view.month) + '-01';
+    var officeAnchor = C.normalizeOfficeSchedule(s.officeSchedule).anchorDate;
     var txt;
     if (mode === 'office') {
-      txt = ym < '2027-01-05'
-        ? '상황실 기준 · 2027-01-05 전환 전이라 센터와 같은 3조 당비비로 표시합니다'
+      txt = ym < officeAnchor
+        ? '상황실 기준 · ' + officeAnchor + ' 전환 전이라 센터와 같은 3조 당비비(' + centerOrderText() + ')로 표시합니다'
         : '상황실 기준 · 4조 주야비휴 · 달력의 작은 글씨는 센터 당직 팀';
     } else if (mode === 'center') {
-      txt = ym < '2027-01-05'
-        ? '센터 기준 · 3조 당비비 (1팀→2팀→3팀 순환)'
+      txt = ym < officeAnchor
+        ? '센터 기준 · 3조 당비비 (' + centerOrderText() + ')'
         : '센터 기준 · 3조 당비비 · 달력의 작은 글씨는 상황실 주간/야간 팀';
     } else {
       txt = '내근 기준 · 날짜를 눌러 출근·퇴근 시각을 기록하세요';
@@ -265,7 +282,7 @@
         if (d.shift === '주' || d.shift === '야' || d.shift === '당') {
           inner += '<span class="badge shift-' + d.shift + '">' + C.SHIFT_LABELS[d.shift] + '</span>';
         }
-        var cp = C.getCounterpart(d.date, mode);
+        var cp = C.getCounterpart(d.date, mode, schedOf());
         if (cp.type === 'center') inner += '<span class="cp">센' + cp.centerTeam + '팀</span>';
         else if (cp.type === 'office') inner += '<span class="cp">' + esc(cp.text.replace('상황실 ', '').replace(' / ', '·')) + '</span>';
         var types = [];
@@ -373,7 +390,10 @@
     var s = state.settings;
     if (s.mode === 'desk') { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
-    var sum = C.annualLeaveSummary(view.year, { mode: s.mode, team: activeTeam(), data: state.data, annualGrant: s.annualGrant });
+    var sum = C.annualLeaveSummary(view.year, {
+      mode: s.mode, team: activeTeam(), data: state.data, annualGrant: s.annualGrant,
+      centerSchedule: s.centerSchedule, officeSchedule: s.officeSchedule
+    });
     var pct = sum.grant > 0 ? Math.min(100, Math.max(0, sum.used / sum.grant * 100)) : 0;
     el.innerHTML = '<div class="sec-title"><h2>' + view.year + '년 연차 현황</h2><small>연가만 집계 · 일·반일·시간 반영</small></div>' +
       '<div class="leave-grid">' +
@@ -540,11 +560,11 @@
       body += '<span class="badge big shift-내근" style="background:var(--c-standby)">내근</span>';
     } else if (d.shift === '주' || d.shift === '야' || d.shift === '당') {
       body += '<span class="badge big shift-' + d.shift + '">' + d.label + '</span><span class="time">' + C.shiftTimeText(d.shift) + ' · 기본 ' + (d.baseMin / 60) + '시간</span>';
-      var cp = C.getCounterpart(date, mode);
+      var cp = C.getCounterpart(date, mode, schedOf());
       if (cp.text) body += '<span class="cp-line">' + esc(cp.text) + '</span>';
     } else {
       body += '<span class="badge big shift-' + d.shift + '">' + d.label + '</span>';
-      var cp2 = C.getCounterpart(date, mode);
+      var cp2 = C.getCounterpart(date, mode, schedOf());
       if (cp2.text) body += '<span class="cp-line">' + esc(cp2.text) + '</span>';
     }
     if (d.holidayLabel && !(mode === 'desk')) body += '<span class="cp-line">공휴일 · ' + esc(d.holidayLabel) + '</span>';
@@ -580,7 +600,7 @@
       body += eventsSecHtml(date);
       body += dayCalcHtml(d);
     } else {
-      body += '<div class="sec"><p class="hint">근무일이 아닙니다' + (d.shift === '미' ? ' (2027-01-05 전 4팀은 편성 전)' : '') + '. 비번일 시간외근무만 기록할 수 있어요.</p></div>';
+      body += '<div class="sec"><p class="hint">근무일이 아닙니다' + (d.shift === '미' ? ' (' + esc(C.normalizeOfficeSchedule(state.settings.officeSchedule).anchorDate) + ' 전 4팀은 편성 전)' : '') + '. 비번일 시간외근무만 기록할 수 있어요.</p></div>';
       body += extraListHtml(date, d, daily);
       body += eventsSecHtml(date);
       if (d.extraMin > 0) body += '<div class="sec"><h3>오늘 계산</h3><div class="calc-lines"><div class="cl total"><span>비번일 시간외근무</span><span>' + C.minutesToText(d.extraMin) + '</span></div></div></div>';
@@ -1000,6 +1020,43 @@
       '<div class="field"><span class="lbl">&nbsp;</span><button type="button" class="btn" onclick="App.addRateYear()">연도 추가</button></div></div>' +
       '</form>';
 
+    // 1-2) 근무표 순환 기준 (센터 3조 당비비 · 상황실 4조 주야비휴)
+    var cs = C.normalizeCenterSchedule(s.centerSchedule);
+    var os = C.normalizeOfficeSchedule(s.officeSchedule);
+    var teamOpts = function (selected) {
+      return [1, 2, 3].map(function (t) {
+        return '<option value="' + t + '"' + (t === selected ? ' selected' : '') + '>' + t + '팀</option>';
+      }).join('');
+    };
+    // FOUR_PATTERN = ['주','야','비','휴'] 인덱스가 곧 offsets 값입니다.
+    var shiftOpts = function (selected) {
+      var labels = ['주간', '야간', '비번', '휴무'];
+      return labels.map(function (lb, i) {
+        return '<option value="' + i + '"' + (i === selected ? ' selected' : '') + '>' + lb + '</option>';
+      }).join('');
+    };
+    html += '<form class="settings-block" onsubmit="App.saveScheduleSettings(event)">' +
+      '<h3>근무표 순환 기준</h3>' +
+      '<p class="hint">근무표의 기준일과 순환 순서를 바꿀 수 있습니다. 기본값은 현행 근무표(센터 3조 당비비 · 상황실 4조 주야비휴)입니다.</p>' +
+      '<div class="sched-group"><div class="sched-title">센터 · 3조 당비비</div>' +
+      '<div class="field"><label for="setCenterAnchor">기준일 (이 날 1일차 당직팀부터 3일 주기)</label><input id="setCenterAnchor" type="date" required value="' + esc(cs.anchorDate) + '"></div>' +
+      '<div class="row3">' +
+      '<div class="field"><label for="setCenterDay1">1일차</label><select id="setCenterDay1">' + teamOpts(cs.order[0]) + '</select></div>' +
+      '<div class="field"><label for="setCenterDay2">2일차</label><select id="setCenterDay2">' + teamOpts(cs.order[1]) + '</select></div>' +
+      '<div class="field"><label for="setCenterDay3">3일차</label><select id="setCenterDay3">' + teamOpts(cs.order[2]) + '</select></div>' +
+      '</div>' +
+      '<p class="hint">예: ' + esc(cs.anchorDate) + ' ' + cs.order[0] + '팀 → ' + esc(C.addDays(cs.anchorDate, 1)) + ' ' + cs.order[1] + '팀 → ' + esc(C.addDays(cs.anchorDate, 2)) + ' ' + cs.order[2] + '팀 → 3일마다 반복</p></div>' +
+      '<div class="sched-group"><div class="sched-title">상황실 · 4조 주야비휴</div>' +
+      '<div class="field"><label for="setOfficeAnchor">기준일 (이 날부터 4조 주야비휴, 그 전은 센터 3조 당비비)</label><input id="setOfficeAnchor" type="date" required value="' + esc(os.anchorDate) + '"></div>' +
+      '<div class="row4">' +
+      [1, 2, 3, 4].map(function (t) {
+        return '<div class="field"><label for="setOfficeTeam' + t + '">' + t + '팀</label><select id="setOfficeTeam' + t + '">' + shiftOpts(os.offsets[t - 1]) + '</select></div>';
+      }).join('') +
+      '</div>' +
+      '<p class="hint">기준일 하루의 각 팀 근무입니다. 주간 → 야간 → 비번 → 휴무 순서로 4일마다 반복합니다. 네 팀이 서로 다른 근무여야 저장됩니다.</p></div>' +
+      '<div class="btn-row"><button type="submit" class="btn primary">순환 기준 저장</button><button type="button" class="btn" onclick="App.resetSchedules()">기본값 복원</button></div>' +
+      '</form>';
+
     // 2) 색상·연차·공동근무
     html += '<form class="settings-block" onsubmit="App.saveDisplaySettings(event)">' +
       '<h3>근무 색상 · 연차 · 공동근무</h3>' +
@@ -1105,6 +1162,51 @@
   function resetColors() {
     state.settings.colors = Object.assign({}, C.DEFAULT_COLORS);
     save(); render(); renderSettings(); toast('색상을 기본값으로 되돌렸습니다');
+  }
+
+  // ---- 근무표 순환 기준 저장 · 기본값 복원 ----
+  function validYmd(v) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))) return false;
+    var p = String(v).split('-');
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return d.getUTCFullYear() === +p[0] && d.getUTCMonth() + 1 === +p[1] && d.getUTCDate() === +p[2];
+  }
+
+  function saveScheduleSettings(evt) {
+    evt.preventDefault();
+    var s = state.settings;
+    var cAnchor = $('setCenterAnchor').value;
+    var oAnchor = $('setOfficeAnchor').value;
+    if (!validYmd(cAnchor)) { toast('센터 기준일을 확인하세요'); return; }
+    if (!validYmd(oAnchor)) { toast('상황실 기준일(전환일)을 확인하세요'); return; }
+    var order = [
+      parseInt($('setCenterDay1').value, 10),
+      parseInt($('setCenterDay2').value, 10),
+      parseInt($('setCenterDay3').value, 10)
+    ];
+    if (!C.isValidCenterOrder(order)) { toast('센터 순환 순서가 겹칩니다 — 1일차·2일차·3일차에 1·2·3팀을 한 번씩 골라 주세요'); return; }
+    var offsets = [1, 2, 3, 4].map(function (t) { return parseInt($('setOfficeTeam' + t).value, 10); });
+    if (!C.isValidOfficeOffsets(offsets)) { toast('상황실 각 팀 근무를 확인하세요'); return; }
+    var seen = {};
+    for (var k = 0; k < 4; k++) {
+      if (seen[offsets[k]]) { toast('상황실 기준일 근무가 겹칩니다 — 주간·야간·비번·휴무를 한 팀씩 골라 주세요'); return; }
+      seen[offsets[k]] = true;
+    }
+    s.centerSchedule = { anchorDate: cAnchor, order: order };
+    s.officeSchedule = { anchorDate: oAnchor, offsets: offsets };
+    save(); render(); renderSettings();
+    toast('근무표 순환 기준을 저장했습니다');
+  }
+
+  function resetSchedules() {
+    askYesNo('근무표 순환 기준(센터·상황실)을 기본값으로 되돌릴까요?', { okText: '되돌리기', danger: true }).then(function (ok) {
+      if (!ok) return;
+      var s = state.settings;
+      s.centerSchedule = C.normalizeCenterSchedule(C.DEFAULT_CENTER_SCHEDULE);
+      s.officeSchedule = C.normalizeOfficeSchedule(C.DEFAULT_OFFICE_SCHEDULE);
+      save(); render(); renderSettings();
+      toast('근무표 순환 기준을 기본값으로 되돌렸습니다');
+    });
   }
 
   function addExtraHoliday(evt) {
@@ -1220,7 +1322,7 @@
     var maxY = Math.max(2027, view.year, now.getFullYear());
     var html = '';
     for (var y = 2026; y <= maxY; y++) {
-      html += '<div class="month-picker"><div class="yr">' + y + '년' + (y === 2026 ? ' (2027-01-05 4조 전환 전)' : '') + '</div>';
+      html += '<div class="month-picker"><div class="yr">' + y + '년' + (C.ymd(y, 12, 31) < C.normalizeOfficeSchedule(state.settings.officeSchedule).anchorDate ? ' (' + esc(C.normalizeOfficeSchedule(state.settings.officeSchedule).anchorDate) + ' 4조 전환 전)' : '') + '</div>';
       for (var m = 1; m <= 12; m++) {
         var on = (y === view.year && m === view.month);
         html += '<button type="button" class="' + (on ? 'on' : '') + '" onclick="App.jumpMonth(' + y + ',' + m + ')">' + m + '월</button>';
@@ -1265,6 +1367,7 @@
     saveEvent: saveEvent, deleteEvent: deleteEvent,
     savePaySettings: savePaySettings, changeRateYearView: changeRateYearView, resetRates: resetRates, addRateYear: addRateYear,
     saveDisplaySettings: saveDisplaySettings, resetColors: resetColors,
+    saveScheduleSettings: saveScheduleSettings, resetSchedules: resetSchedules,
     addExtraHoliday: addExtraHoliday, removeExtraHoliday: removeExtraHoliday,
     exportXlsx: exportXlsx, exportCsvAll: exportCsvAll, exportBackup: exportBackup, pickImport: pickImport, resetAll: resetAll
   };

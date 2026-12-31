@@ -603,6 +603,151 @@ function containsText(bytes, str) { return containsBytes(bytes, C.utf8Bytes(str)
 }
 
 /* ================================================================== *
+ * 12. 근무표 순환 기준 설정 (센터 3조 · 상황실 4조)
+ * ================================================================== */
+section('12. 근무표 순환 기준 설정 — 기본값 동일 · 사용자 지정 · 잘못된 값 보정');
+{
+  const S = (cs, os) => ({ centerSchedule: cs, officeSchedule: os });
+  const defs = S(C.DEFAULT_CENTER_SCHEDULE, C.DEFAULT_OFFICE_SCHEDULE);
+
+  // 기본값 상수와 생략 시 동작 동일
+  deepEq(C.DEFAULT_CENTER_SCHEDULE, { anchorDate: '2027-01-01', order: [2, 3, 1] }, '기본 센터 순환 기준');
+  deepEq(C.DEFAULT_OFFICE_SCHEDULE, { anchorDate: '2027-01-05', offsets: [2, 1, 0, 3] }, '기본 상황실 순환 기준');
+  eq(C.centerDutyTeam('2027-01-01'), 2, 'centerDutyTeam 기본 01-01 = 2팀');
+  eq(C.centerDutyTeam('2027-01-03'), 1, 'centerDutyTeam 기본 01-03 = 1팀');
+  eq(C.centerDutyTeam('2027-01-05', C.DEFAULT_CENTER_SCHEDULE), 3, 'centerDutyTeam 기본값 명시 01-05 = 3팀');
+  [['2027-01-03', 1], ['2027-01-05', 1], ['2027-01-07', 1], ['2027-01-08', 1], ['2027-01-09', 3]].forEach(function (p) {
+    eq(C.getShift(p[0], 'office', p[1], defs), C.getShift(p[0], 'office', p[1]), '기본 기준 명시 = 생략 office (' + p[0] + ' ' + p[1] + '팀)');
+    eq(C.getShift(p[0], 'center', p[1], defs), C.getShift(p[0], 'center', p[1]), '기본 기준 명시 = 생략 center (' + p[0] + ' ' + p[1] + '팀)');
+  });
+  eq(C.getShift('2027-01-07', 'office', 1, null), '주', 'schedules null → 기본 기준');
+  eq(C.getShift('2027-01-07', 'office', 1, {}), '주', 'schedules {} → 기본 기준');
+  eq(C.getShift('2027-01-07', 'office', 1, { centerSchedule: null, officeSchedule: null }), '주', 'schedules 안 값이 null → 기본 기준');
+  eq(C.getCounterpart('2027-01-05', 'center', defs).text, '상황실 주3 / 야2', 'getCounterpart 기본값 명시 = 생략');
+  eq(C.getCounterpart('2027-01-05', 'center', null).text, '상황실 주3 / 야2', 'getCounterpart schedules 생략');
+
+  // 사용자 지정 센터 — order [1,2,3]
+  const c123 = { anchorDate: '2027-01-01', order: [1, 2, 3] };
+  deepEq(['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05'].map(d => C.centerDutyTeam(d, c123)),
+    [1, 2, 3, 1, 2], '센터 [1,2,3] 01-01~05 = 1·2·3·1·2');
+  eq(C.getShift('2027-01-01', 'center', 1, S(c123)), '당', '센터 [1,2,3] 01-01 1팀 당직');
+  eq(C.getShift('2027-01-02', 'center', 2, S(c123)), '당', '센터 [1,2,3] 01-02 2팀 당직');
+  eq(C.getShift('2027-01-02', 'center', 1, S(c123)), '비', '센터 [1,2,3] 01-02 1팀 비번');
+  eq(C.getShift('2027-01-03', 'office', 3, S(c123)), '당', '상황실 전환 전에는 센터 기준을 따라 01-03 3팀 당직');
+  eq(C.getShift('2027-01-03', 'office', 4, S(c123)), '미', '전환 전 4팀은 편성 전');
+
+  // 사용자 지정 센터 — order [1,3,2]
+  const c132 = { anchorDate: '2027-01-01', order: [1, 3, 2] };
+  deepEq(['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'].map(d => C.centerDutyTeam(d, c132)),
+    [1, 3, 2, 1], '센터 [1,3,2] 01-01~04 = 1·3·2·1');
+
+  // 과거 날짜(기준일 이전)도 음수 나머지 처리
+  eq(C.centerDutyTeam('2026-12-31', c123), 3, '기준일 전날 2026-12-31 = 3팀');
+  eq(C.centerDutyTeam('2026-12-30', c123), 2, '기준일 이튿날 전 = 2팀');
+  eq(C.centerDutyTeam('2026-12-29', c123), 1, '기준일 사흘 전 = 1팀');
+
+  // 기준일이 다를 때
+  const cFeb = { anchorDate: '2027-02-01', order: [3, 1, 2] };
+  eq(C.centerDutyTeam('2027-02-01', cFeb), 3, '센터 2/1 기준 3팀');
+  eq(C.centerDutyTeam('2027-02-02', cFeb), 1, '센터 2/2 1팀');
+  eq(C.centerDutyTeam('2027-02-03', cFeb), 2, '센터 2/3 2팀');
+  eq(C.centerDutyTeam('2027-01-31', cFeb), 2, '센터 기준일 전날은 역순으로 2팀');
+  eq(C.getCounterpart('2027-02-01', 'office', S(cFeb)).text, '센터 당직 3팀', '사용자 지정 센터 [3,1,2] 2/1 → 센터 당직 3팀');
+
+  // 상황실 전환일 전에는 센터 기준(사용자 지정 포함)을 따름
+  const oJan10 = { anchorDate: '2027-01-10', offsets: [0, 1, 2, 3] };
+  eq(C.getShift('2027-01-09', 'office', 3, S(c123, oJan10)), '당', '상황실 전환일 전(01-09)에는 사용자 지정 센터 기준([1,2,3], idx 2) → 3팀 당직');
+  eq(C.getShift('2027-01-09', 'office', 1, S(c123, oJan10)), '비', '상황실 전환일 전 사용자 지정 센터 기준 → 1팀 비번(기본 기준의 당직과 다름)');
+  eq(C.getShift('2027-01-09', 'office', 1, S(null, oJan10)), '당', '기본 센터 기준에서도 01-09 1팀 당직');
+  eq(C.getShift('2027-01-09', 'office', 2, S(null, oJan10)), '비', '01-09 2팀 비번(기본 센터)');
+  eq(C.getShift('2027-01-04', 'office', 4, S(null, oJan10)), '미', '전환일 전 4팀 편성 전');
+  eq(C.getShift('2027-01-04', 'office', 4, S(c123, oJan10)), '미', '전환일 전 4팀은 센터 기준이 바뀌어도 편성 전');
+
+  // 사용자 지정 상황실 — anchor 2027-01-10, offsets [0,1,2,3]: 1팀 주·2팀 야·3팀 비·4팀 휴
+  deepEq(['2027-01-10', '2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14'].map(d => C.getShift(d, 'office', 1, S(null, oJan10))),
+    ['주', '야', '비', '휴', '주'], '상황실 [0,1,2,3] 01-10~14 1팀: 주·야·비·휴·주');
+  eq(C.getShift('2027-01-10', 'office', 2, S(null, oJan10)), '야', '상황실 [0,1,2,3] 01-10 2팀 야간');
+  eq(C.getShift('2027-01-10', 'office', 3, S(null, oJan10)), '비', '상황실 [0,1,2,3] 01-10 3팀 비번');
+  eq(C.getShift('2027-01-10', 'office', 4, S(null, oJan10)), '휴', '상황실 [0,1,2,3] 01-10 4팀 휴무');
+  eq(C.getShift('2027-01-11', 'office', 4, S(null, oJan10)), '주', '상황실 [0,1,2,3] 01-11 4팀 주간');
+
+  // 다른 배열 [3,2,1,0]
+  const oRev = { anchorDate: '2027-01-10', offsets: [3, 2, 1, 0] };
+  deepEq([1, 2, 3, 4].map(t => C.getShift('2027-01-10', 'office', t, S(null, oRev))),
+    ['휴', '비', '야', '주'], '상황실 [3,2,1,0] 01-10 = 1팀 휴·2팀 비·3팀 야·4팀 주');
+
+  // getCounterpart — 사용자 지정 기준 반영
+  eq(C.getCounterpart('2027-01-09', 'center', S(null, oJan10)).text, '', '전환일 전 센터 보기에는 상황실 주야 없음');
+  eq(C.getCounterpart('2027-01-10', 'center', S(null, oJan10)).text, '상황실 주1 / 야2', '사용자 지정 상황실 → 센터 보기 주1·야2');
+  eq(C.getCounterpart('2027-01-10', 'center', S(null, oRev)).text, '상황실 주4 / 야3', '상황실 [3,2,1,0] → 센터 보기 주4·야3');
+  deepEq(C.getCounterpart('2027-01-10', 'center', S(null, oJan10)).day, [1], 'getCounterpart day 배열에 사용자 지정 기준 반영');
+
+  // 잘못된 값 → 기본값으로 보정
+  eq(C.centerDutyTeam('2027-01-01', { anchorDate: '2027-01-01', order: [1, 1, 2] }), 2, '중복 order → 기본 순서로 보정');
+  eq(C.centerDutyTeam('2027-01-01', { anchorDate: '2027-01-01', order: [0, 1, 2] }), 2, '범위 밖 order → 기본 순서로 보정');
+  eq(C.centerDutyTeam('2027-01-01', { anchorDate: '2027-01-01', order: [1, 2] }), 2, '길이 2 order → 기본 순서로 보정');
+  eq(C.centerDutyTeam('2027-01-01', { anchorDate: '2027-01-01', order: 'abc' }), 2, '문자열 order → 기본 순서로 보정');
+  eq(C.centerDutyTeam('2027-01-01', { anchorDate: 'nope', order: [1, 2, 3] }), 1, '잘못된 기준일은 기본 기준일로, 유효한 순서는 유지');
+  eq(C.getShift('2027-01-05', 'office', 3, S(null, { anchorDate: '2027-01-05', offsets: [0, 1, 2] })), '주', '길이 3 offsets → 기본 offsets');
+  eq(C.getShift('2027-01-05', 'office', 3, S(null, { anchorDate: '2027-01-05', offsets: [0, 1, 2, 4] })), '주', '범위 밖 offsets → 기본 offsets');
+  eq(C.getShift('2027-01-05', 'office', 3, S(null, { anchorDate: '2027-01-05', offsets: ['a', 1, 2, 3] })), '주', '숫자 아닌 offsets → 기본 offsets');
+  eq(C.getShift('2027-01-05', 'office', 3, S(null, { anchorDate: '2027-01-05', offsets: [0, 1, 2.5, 3] })), '주', '정수 아닌 offsets → 기본 offsets');
+  eq(C.isValidCenterOrder([1, 2, 3]), true, 'isValidCenterOrder([1,2,3]) 참');
+  eq(C.isValidCenterOrder([1, 1, 2]), false, 'isValidCenterOrder([1,1,2]) 거짓');
+  eq(C.isValidOfficeOffsets([0, 1, 2, 3]), true, 'isValidOfficeOffsets([0,1,2,3]) 참');
+  eq(C.isValidOfficeOffsets([0, 1, 2]), false, 'isValidOfficeOffsets(길이 3) 거짓');
+  const nd = C.normalizeCenterSchedule(); nd.order[0] = 9; nd.anchorDate = '2000-01-01';
+  const nod = C.normalizeOfficeSchedule(); nod.offsets[0] = 9; nod.anchorDate = '2000-01-01';
+  deepEq(C.DEFAULT_CENTER_SCHEDULE, { anchorDate: '2027-01-01', order: [2, 3, 1] }, '기본 센터 상수는 정규화 결과에 영향받지 않음');
+  deepEq(C.DEFAULT_OFFICE_SCHEDULE, { anchorDate: '2027-01-05', offsets: [2, 1, 0, 3] }, '기본 상황실 상수는 정규화 결과에 영향받지 않음');
+
+  // computeMonth — 사용자 지정 기준 반영
+  const customCenterMonth = C.computeMonth(2027, 1, ctxOf('center', 1, {}, { centerSchedule: c123 }));
+  eq(customCenterMonth.nightDays, 11, '사용자 지정 센터 [1,2,3] 1팀 1월 당직 11일');
+  eq(customCenterMonth.holidayWorkDays, 4, '사용자 지정 센터 1팀 1월 휴일근무 4일(01-01·10·16·31)');
+  eq(customCenterMonth.baseWorkMin, 15840, '사용자 지정 센터 1팀 1월 기본근무 11 × 1440 = 15840분');
+  eq(customCenterMonth.overtimeHours, 77, '사용자 지정 센터 1팀 1월 초과근무 77시간');
+  eq(customCenterMonth.pay.total, 1742730, '사용자 지정 센터 1팀 1월 전체 수당 1,742,730원');
+  const defCenterMonth = C.computeMonth(2027, 1, ctxOf('center', 1, {}));
+  eq(defCenterMonth.nightDays, 10, '기본 센터 1팀 1월 당직 10일');
+  eq(defCenterMonth.baseWorkMin, 14400, '기본 센터 1팀 1월 기본근무 14400분');
+  eq(defCenterMonth.pay.total, 1407160, '기본 센터 1팀 1월 전체 수당 1,407,160원');
+
+  const customOfficeMonth = C.computeMonth(2027, 1, ctxOf('office', 1, {}, { officeSchedule: oJan10 }));
+  eq(customOfficeMonth.dayShiftDays, 6, '사용자 지정 상황실 1팀 1월 주간 6일');
+  eq(customOfficeMonth.nightShiftDays, 6, '사용자 지정 상황실 1팀 1월 야간 6일');
+  eq(customOfficeMonth.nightDays, 9, '사용자 지정 상황실 1팀 1월 야간 인정 9일(야간 6 + 전환일 전 당직 3)');
+  eq(customOfficeMonth.holidayWorkDays, 4, '사용자 지정 상황실 1팀 1월 휴일근무 4일');
+  eq(customOfficeMonth.baseWorkMin, 12960, '사용자 지정 상황실 1팀 1월 기본근무 12960분');
+  eq(customOfficeMonth.pay.total, 1096750, '사용자 지정 상황실 1팀 1월 전체 수당 1,096,750원');
+
+  // annualLeaveSummary — 사용자 지정 기준 반영
+  const leaveJan1 = { '2027-01-01': { attendance: [{ type: '연가', scope: '전일' }] } };
+  eq(C.annualLeaveSummary(2027, { mode: 'center', team: 1, data: leaveJan1, annualGrant: 21 }).used, 0, '기본 센터: 01-01 1팀은 비번 → 연가 집계 없음');
+  eq(C.annualLeaveSummary(2027, { mode: 'center', team: 1, data: leaveJan1, annualGrant: 21, centerSchedule: c123 }).used, 2, '사용자 지정 센터 [1,2,3]: 01-01 1팀 당직 → 전일 연가 2일');
+  const leaveJan10 = { '2027-01-10': { attendance: [{ type: '연가', scope: '전일' }] } };
+  eq(C.annualLeaveSummary(2027, { mode: 'office', team: 1, data: leaveJan10, annualGrant: 21 }).used, 0, '기본 상황실: 01-10 1팀은 휴무 → 연가 집계 없음');
+  eq(C.annualLeaveSummary(2027, { mode: 'office', team: 1, data: leaveJan10, annualGrant: 21, officeSchedule: oJan10 }).used, 1, '사용자 지정 상황실: 01-10 1팀 주간 → 전일 연가 1일');
+
+  // buildExportSheets — state.settings의 기준을 따름(없으면 기본값)
+  const customState = {
+    settings: { mode: 'office', team: 1, rank: '소방교', rateYear: 2027, rates: C.DEFAULT_RATES, extraHolidays: {}, jointMinutes: 30, officeSchedule: oJan10 },
+    data: leaveJan10, events: []
+  };
+  const sheetsCustom = C.buildExportSheets(customState, 2027, 1);
+  eq(sheetsCustom[0].rows.length, 2, '사용자 지정 기준 내보내기 — 01-10 1팀 주간 연가 1행');
+  deepEq(sheetsCustom[0].rows[1], [1, '소방교', '', '2027-01-10', '연가', 1, '전일', 540, 480], '사용자 지정 기준 내보내기 — 연가 행');
+  deepEq(sheetsCustom[2].rows[1], [1, '', '', 0, 38, 3, 72], '사용자 지정 기준 내보내기 — 시스템 업로드(실적 38h·휴일 3일·야간 72h)');
+  const legacyState = {
+    settings: { mode: 'office', team: 1, rank: '소방교', rateYear: 2027, rates: C.DEFAULT_RATES, extraHolidays: {}, jointMinutes: 30 },
+    data: leaveJan10, events: []
+  };
+  const sheetsLegacy = C.buildExportSheets(legacyState, 2027, 1);
+  eq(sheetsLegacy[0].rows.length, 1, '기준이 없는 예전 state → 기본값: 01-10 1팀은 휴무라 연가 행 없음');
+  deepEq(sheetsLegacy[2].rows[1], [1, '', '', 0, 0, 3, 56], '기준이 없는 예전 state → 기본값: 실적 0h·휴일 3일·야간 56h');
+}
+
+/* ================================================================== *
  * 결과
  * ================================================================== */
 console.log('\n================================================');

@@ -326,6 +326,12 @@ form.stack { display: grid; gap: 10px; }
 .field textarea { min-height: 64px; resize: vertical; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, .18); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.row3 .field > label, .row4 .field > label { font-size: 11.5px; white-space: nowrap; }
+.row3 .field select, .row4 .field select { padding: 8px 4px; font-size: 13px; }
+.sched-group { display: grid; gap: 8px; border: 1px solid var(--border); border-radius: 12px; padding: 10px; background: var(--surface); }
+.sched-title { font-size: 12.5px; font-weight: 800; color: var(--accent); }
 .row-actions { display: flex; gap: 8px; }
 .row-actions .btn { flex: 1; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
@@ -364,3 +370,8 @@ form.stack { display: grid; gap: 10px; }
 .btn-row .btn { flex: 1 1 46%; }
 .extras-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .extras-list .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 5px 10px; min-height: 30px; }
+
+/* 아주 좁은 화면: 상황실 4팀 선택을 2줄로 */
+@media (max-width: 360px) {
+  .row4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

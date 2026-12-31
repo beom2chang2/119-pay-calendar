@@ -345,6 +345,145 @@
   has(E('modalBody'), '자동 판정: <b>+30분 인정</b>', '30분 복원 후 자동 판정 +30분');
   E('modalClose')._listeners.click[0]();
 
+  console.log('\n■ UI 10. 근무표 순환 기준 설정(센터 3조 · 상황실 4조)');
+  // 초기 구조 — 기본값
+  ok(S().settings.centerSchedule && S().settings.centerSchedule.anchorDate === '2027-01-01' && S().settings.centerSchedule.order.join(',') === '2,3,1', '기본 센터 순환 기준 저장 구조');
+  ok(S().settings.officeSchedule && S().settings.officeSchedule.anchorDate === '2027-01-05' && S().settings.officeSchedule.offsets.join(',') === '2,1,0,3', '기본 상황실 순환 기준 저장 구조');
+
+  // 설정 모달의 새 블록
+  E('btnSettings')._listeners.click[0]();
+  has(E('modalBody'), '근무표 순환 기준', '설정에 근무표 순환 기준 블록');
+  has(E('modalBody'), '센터 · 3조 당비비', '센터 그룹 제목');
+  has(E('modalBody'), '상황실 · 4조 주야비휴', '상황실 그룹 제목');
+  has(E('modalBody'), '순환 기준 저장', '순환 기준 저장 버튼');
+  has(E('modalBody'), '기본값 복원', '기본값 복원 버튼');
+  ok(E('setCenterAnchor').value === '2027-01-01', '센터 기준일 입력칸 기본값');
+  ok(E('setOfficeAnchor').value === '2027-01-05', '상황실 기준일 입력칸 기본값');
+  ok(E('setCenterDay1').value === '2' && E('setCenterDay2').value === '3' && E('setCenterDay3').value === '1', '센터 순환 순서 기본값 2·3·1');
+  ok(E('setOfficeTeam1').value === '2' && E('setOfficeTeam2').value === '1' && E('setOfficeTeam3').value === '0' && E('setOfficeTeam4').value === '3', '상황실 팀별 근무 기본값 비·야·주·휴');
+  ok(E('setCenterDay1').options.length === 3 && E('setCenterDay1').options[0].text === '1팀' && E('setCenterDay1').options[2].text === '3팀', '센터 당직팀 선택지 1~3팀');
+  ok(E('setOfficeTeam1').options.length === 4 && E('setOfficeTeam1').options[0].text === '주간' && E('setOfficeTeam1').options[1].text === '야간' && E('setOfficeTeam1').options[2].text === '비번' && E('setOfficeTeam1').options[3].text === '휴무', '상황실 근무 선택지 주간·야간·비번·휴무');
+  has(E('modalBody'), '2027-01-01 2팀 → 2027-01-02 3팀 → 2027-01-03 1팀', '센터 순환 예시 문구(기본값)');
+
+  // 검증 1 — 센터 순서에 같은 팀이 두 번 → 거부
+  E('setCenterDay1').value = '1'; E('setCenterDay2').value = '1'; E('setCenterDay3').value = '3';
+  App.saveScheduleSettings(evt());
+  has(E('toast'), '겹칩니다', '센터 순환 순서 중복 → 오류 토스트');
+  ok(S().settings.centerSchedule.order.join(',') === '2,3,1', '센터 순서 중복은 저장되지 않음');
+
+  // 검증 2 — 상황실 네 팀 근무가 겹침 → 거부
+  E('setCenterDay1').value = '2'; E('setCenterDay2').value = '3'; E('setCenterDay3').value = '1';
+  E('setOfficeTeam1').value = '0'; E('setOfficeTeam2').value = '0'; E('setOfficeTeam3').value = '2'; E('setOfficeTeam4').value = '3';
+  App.saveScheduleSettings(evt());
+  has(E('toast'), '겹칩니다', '상황실 팀별 근무 중복 → 오류 토스트');
+  ok(S().settings.officeSchedule.offsets.join(',') === '2,1,0,3', '상황실 근무 중복은 저장되지 않음');
+
+  // 검증 3 — 잘못된 기준일 → 거부
+  E('setCenterAnchor').value = 'not-a-date';
+  E('setOfficeTeam1').value = '2'; E('setOfficeTeam2').value = '1'; E('setOfficeTeam3').value = '0'; E('setOfficeTeam4').value = '3';
+  App.saveScheduleSettings(evt());
+  has(E('toast'), '기준일', '잘못된 기준일 → 오류 토스트');
+  ok(S().settings.centerSchedule.anchorDate === '2027-01-01', '잘못된 기준일은 저장되지 않음');
+
+  // 사용자 지정 센터 — order [1,2,3]
+  E('setCenterAnchor').value = '2027-01-01';
+  E('setCenterDay1').value = '1'; E('setCenterDay2').value = '2'; E('setCenterDay3').value = '3';
+  App.saveScheduleSettings(evt());
+  has(E('toast'), '근무표 순환 기준을 저장했습니다', '순환 기준 저장 토스트');
+  ok(S().settings.centerSchedule.order.join(',') === '1,2,3', '센터 순환 순서 [1,2,3] 저장');
+  has(E('modalBody'), '2027-01-01 1팀 → 2027-01-02 2팀 → 2027-01-03 3팀', '저장 후 센터 순환 예시 문구 갱신');
+  E('modalClose')._listeners.click[0]();
+  App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-01'), '<span class="badge shift-당">당직</span>', '센터 [1,2,3] 01-01 1팀 당직 배지(전환일 전)');
+  hasNot(cellOf('2027-01-03'), '<span class="badge', '센터 [1,2,3] 01-03 1팀은 비번(배지 없음)');
+
+  // 사용자 지정 상황실 — 기준일 2027-01-10, 1팀 주·2팀 야·3팀 비·4팀 휴
+  E('btnSettings')._listeners.click[0]();
+  E('setOfficeAnchor').value = '2027-01-10';
+  E('setOfficeTeam1').value = '0'; E('setOfficeTeam2').value = '1'; E('setOfficeTeam3').value = '2'; E('setOfficeTeam4').value = '3';
+  App.saveScheduleSettings(evt());
+  ok(S().settings.officeSchedule.anchorDate === '2027-01-10' && S().settings.officeSchedule.offsets.join(',') === '0,1,2,3', '상황실 기준일·팀별 근무 저장');
+  ok(E('setOfficeAnchor').value === '2027-01-10' && E('setOfficeTeam1').value === '0', '저장 후 설정 폼에 새 값 표시');
+  E('modalClose')._listeners.click[0]();
+  hasNot(cellOf('2027-01-09'), '<span class="badge', '전환일 전 01-09 1팀 비번(센터 [1,2,3] 기준)');
+  has(cellOf('2027-01-10'), '<span class="badge shift-주">주간</span>', '전환일 01-10 1팀 주간 배지');
+  has(cellOf('2027-01-11'), '<span class="badge shift-야">야간</span>', '01-11 1팀 야간 배지');
+  hasNot(cellOf('2027-01-12'), '<span class="badge', '01-12 1팀 비번 공란');
+  hasNot(cellOf('2027-01-13'), '<span class="badge', '01-13 1팀 휴무 공란');
+  has(cellOf('2027-01-10'), '>센1팀<', '01-10 센터 당직 팀은 센터 [1,2,3] 기준 1팀');
+  // 날짜 상세 모달에도 사용자 지정 기준 반영
+  App.openDay('2027-01-10');
+  has(E('modalBody'), '주간', '상세 모달 — 01-10 1팀 주간');
+  App.closeModal();
+  // 센터 보기에서는 상황실 주간·야간 팀이 사용자 지정 기준으로 표시
+  switchTab('center');
+  App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-10'), '>주1·야2<', '센터 보기에서 사용자 지정 상황실 주1·야2 표시');
+  hasNot(cellOf('2027-01-09'), '>주', '전환일 전 01-09 센터 보기에는 상황실 주야 없음');
+  switchTab('office');
+
+  // 전환일을 2027-02-01로 바꾸면 상단 안내 문구·달력이 따라 바뀜
+  E('btnSettings')._listeners.click[0]();
+  E('setOfficeAnchor').value = '2027-02-01';
+  App.saveScheduleSettings(evt());
+  E('modalClose')._listeners.click[0]();
+  App.jumpMonth(2027, 1);
+  has(E('counterpart'), '2027-02-01 전환 전', '상단 안내 문구에 사용자 지정 전환일 반영');
+  has(E('counterpart'), '1팀→2팀→3팀 순환', '상단 안내 문구에 사용자 지정 센터 순환 반영');
+  has(cellOf('2027-01-31'), '<span class="badge shift-당">당직</span>', '전환일 전 01-31 1팀 당직(센터 [1,2,3] 기준)');
+  App.jumpMonth(2027, 2);
+  has(cellOf('2027-02-01'), '<span class="badge shift-주">주간</span>', '새 전환일 2027-02-01 1팀 주간');
+  has(E('counterpart'), '상황실 기준 · 4조 주야비휴', '전환일 이후 달은 4조 안내 문구');
+  App.openDay('2027-02-01');
+  has(E('modalBody'), '센터 당직 2팀', '상세 모달 — 사용자 지정 센터 기준 반영(2027-02-01 → 2팀)');
+  App.closeModal();
+
+  // 기본값 복원 — 취소하면 유지, 확인하면 기본 근무표로
+  App.jumpMonth(2027, 1);
+  E('btnSettings')._listeners.click[0]();
+  App.resetSchedules();
+  has(E('confirmMessage'), '근무표 순환 기준(센터·상황실)을 기본값으로 되돌릴까요', '기본값 복원 확인 메시지');
+  answerAsk(false);
+  ok(S().settings.officeSchedule.anchorDate === '2027-02-01', '복원 취소 시 순환 기준 유지');
+  App.resetSchedules();
+  answerAsk(true);
+  ok(S().settings.centerSchedule.anchorDate === '2027-01-01' && S().settings.centerSchedule.order.join(',') === '2,3,1', '기본값 복원 — 센터');
+  ok(S().settings.officeSchedule.anchorDate === '2027-01-05' && S().settings.officeSchedule.offsets.join(',') === '2,1,0,3', '기본값 복원 — 상황실');
+  E('modalClose')._listeners.click[0]();
+  App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', '기본값 복원 후 01-07 1팀 주간 복귀');
+  has(cellOf('2027-01-05'), '>센3팀<', '기본값 복원 후 01-05 센터 당직 3팀 복귀');
+  has(E('counterpart'), '2027-01-05 전환 전', '기본값 복원 후 상단 안내 원복(전환일 2027-01-05)');
+  has(E('counterpart'), '2팀→3팀→1팀 순환', '기본값 복원 후 상단 안내 원복(순서 2·3·1)');
+  has(noComma(E('summarySection')._html), '538370', '기본값 복원 후 1월 전체 수당 538,370원 복귀');
+
+  // 예전 저장값(순환 기준 항목 없음) 불러오기 → 기본 근무표로 보충
+  var legacyState = {
+    settings: {
+      mode: 'office', team: 1, teams: { office: 1, center: 1 }, rank: '소방교', rateYear: 2027,
+      rates: JSON.parse(JSON.stringify(window.ShiftCalc.DEFAULT_RATES)), colors: Object.assign({}, window.ShiftCalc.DEFAULT_COLORS),
+      annualGrant: 21, jointMinutes: 30, extraHolidays: {}
+    }, data: {}, events: []
+  };
+  window.FileReader = function () {
+    var self = this;
+    this.readAsText = function (file) {
+      self.result = JSON.stringify({ app: '119근무수당', version: 1, state: file._state });
+      if (self.onload) self.onload({ target: self });
+    };
+  };
+  E('importFile')._listeners.change[0]({ target: { files: [{ _state: legacyState }] } });
+  ok(E('confirmDialog').open === true, '예전 백업 불러오기 확인 대화상자 열림');
+  answerAsk(true);
+  App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', '예전 저장값 불러온 뒤에도 01-07 1팀 주간');
+  has(noComma(E('summarySection')._html), '538370', '예전 저장값 불러온 뒤 1월 전체 수당 538,370원');
+  has(E('counterpart'), '2027-01-05 전환 전', '예전 저장값 불러온 뒤 상단 안내는 기본 전환일');
+  App.setTeam(1); // 팀 칩을 누르는 순간 state가 저장됨 → 보충된 기본값을 확인
+  var stL = S();
+  ok(stL.settings.centerSchedule && stL.settings.centerSchedule.anchorDate === '2027-01-01' && stL.settings.centerSchedule.order.join(',') === '2,3,1', '순환 기준 없는 예전 저장값 → 센터 기본값 보충');
+  ok(stL.settings.officeSchedule && stL.settings.officeSchedule.anchorDate === '2027-01-05' && stL.settings.officeSchedule.offsets.join(',') === '2,1,0,3', '순환 기준 없는 예전 저장값 → 상황실 기본값 보충');
+
   console.log('\n================================================');
   console.log('UI 통과 ' + passed + '건' + (failed ? ', 실패 ' + failed + '건' : ''));
   if (failed) { console.log('실패 목록:'); failures.forEach(function (f) { console.log('  - ' + f); }); }

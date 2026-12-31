@@ -23,12 +23,17 @@
   /* ------------------------------------------------------------------ *
    * 상수
    * ------------------------------------------------------------------ */
-  var BASE_DAY = '2027-01-01';        // 3조 당비비 기준일(인덱스 0)
-  var TRANSITION = '2027-01-05';       // 상황실 4조 주야비휴 전환일
+  // 근무표 순환 기준(설정에서 변경 가능). 아래 기본값은 2027-01-05 전환 당시 값 그대로입니다.
+  //  센터(3조 당비비): 기준일 2팀 → 3팀 → 1팀 → 2팀 … (3일 주기)
+  var DEFAULT_CENTER_SCHEDULE = { anchorDate: '2027-01-01', order: [2, 3, 1] };
+  //  상황실(4조 주야비휴): 기준일 각 팀의 패턴 위치(주간=0, 야간=1, 비번=2, 휴무=3)
+  //   기본값 1팀=비번(2), 2팀=야간(1), 3팀=주간(0), 4팀=휴무(3)
+  //   → 01-05: 3팀 주간 · 2팀 야간 · 1팀 비번 · 4팀 휴무, 1팀은 01-07 주간 · 01-08 야간 · 01-09~10 비/휴 · 01-11 주간
+  var DEFAULT_OFFICE_SCHEDULE = { anchorDate: '2027-01-05', offsets: [2, 1, 0, 3] };
+  var BASE_DAY = DEFAULT_CENTER_SCHEDULE.anchorDate;        // 3조 당비비 기본 기준일(인덱스 0)
+  var TRANSITION = DEFAULT_OFFICE_SCHEDULE.anchorDate;      // 상황실 4조 주야비휴 기본 전환일
   var FOUR_PATTERN = ['주', '야', '비', '휴'];
-  // 2027-01-05 각 팀의 근무 위치(패턴 인덱스). 1팀=비번(2), 2팀=야간(1), 3팀=주간(0), 4팀=휴무(3)
-  //  → 01-05: 3팀 주간 · 2팀 야간 · 1팀 비번 · 4팀 휴무, 1팀은 01-07 주간 · 01-08 야간 · 01-09~10 비/휴 · 01-11 주간
-  var FOUR_OFFSETS = [2, 1, 0, 3];
+  var FOUR_OFFSETS = DEFAULT_OFFICE_SCHEDULE.offsets.slice();
 
   var SHIFT_LABELS = { '주': '주간', '야': '야간', '당': '당직', '비': '비번', '휴': '휴무', '미': '편성 전' };
   var SHIFT_MIN = { '주': 540, '야': 900, '당': 1440 };            // 기본근무시간(분)
@@ -145,10 +150,66 @@
    * ------------------------------------------------------------------ */
   function dayIndex(date) { return dateToNum(date) - dateToNum(BASE_DAY); }
 
-  // 3조 당비비: 2027-01-01(2팀) → 01-02(3팀) → 01-03(1팀) → 01-04(2팀) → 01-05(3팀) …
-  function centerDutyTeam(date) {
-    var i = dayIndex(date);
-    return ((((i + 1) % 3) + 3) % 3) + 1;
+  // ---- 근무표 순환 기준 검증·정규화 ----
+  function isStrictDate(s) {
+    if (!isValidDate(s)) return false;
+    var p = String(s).split('-');
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return d.getUTCFullYear() === +p[0] && d.getUTCMonth() + 1 === +p[1] && d.getUTCDate() === +p[2];
+  }
+  function toShiftInt(v) {
+    if (typeof v === 'number') return v;
+    if (typeof v === 'string' && /^\s*\d+\s*$/.test(v)) return +v;
+    return NaN;
+  }
+  // order 는 [1,2,3] 의 순열이어야 함
+  function isValidCenterOrder(order) {
+    if (!order || order.length !== 3) return false;
+    var seen = {};
+    for (var k = 0; k < 3; k++) {
+      var n = toShiftInt(order[k]);
+      if (n !== 1 && n !== 2 && n !== 3) return false;
+      if (seen[n]) return false;
+      seen[n] = true;
+    }
+    return true;
+  }
+  // offsets 는 0..3 정수 4개여야 함
+  function isValidOfficeOffsets(offsets) {
+    if (!offsets || offsets.length !== 4) return false;
+    for (var k = 0; k < 4; k++) {
+      var n = toShiftInt(offsets[k]);
+      if (!(n >= 0 && n <= 3) || Math.floor(n) !== n) return false;
+    }
+    return true;
+  }
+  // 잘못된 값은 기본값으로 되돌려 항상 유효한 사본을 돌려줍니다.
+  function normalizeCenterSchedule(s) {
+    var src = s && typeof s === 'object' ? s : {};
+    var anchor = isStrictDate(src.anchorDate) ? String(src.anchorDate) : DEFAULT_CENTER_SCHEDULE.anchorDate;
+    var order = isValidCenterOrder(src.order) ? src.order.map(toShiftInt) : DEFAULT_CENTER_SCHEDULE.order.slice();
+    return { anchorDate: anchor, order: order };
+  }
+  function normalizeOfficeSchedule(s) {
+    var src = s && typeof s === 'object' ? s : {};
+    var anchor = isStrictDate(src.anchorDate) ? String(src.anchorDate) : DEFAULT_OFFICE_SCHEDULE.anchorDate;
+    var offsets = isValidOfficeOffsets(src.offsets) ? src.offsets.map(toShiftInt) : DEFAULT_OFFICE_SCHEDULE.offsets.slice();
+    return { anchorDate: anchor, offsets: offsets };
+  }
+  function normalizeSchedules(schedules) {
+    var src = schedules && typeof schedules === 'object' ? schedules : {};
+    return {
+      centerSchedule: normalizeCenterSchedule(src.centerSchedule),
+      officeSchedule: normalizeOfficeSchedule(src.officeSchedule)
+    };
+  }
+
+  // 3조 당비비: 기준일부터 order 순서를 3일 주기로 반복 (기본: 2027-01-01 2팀 → 01-02 3팀 → 01-03 1팀 → 01-04 2팀 …)
+  function centerDutyTeam(date, centerSchedule) {
+    var sc = normalizeCenterSchedule(centerSchedule);
+    var i = dateToNum(date) - dateToNum(sc.anchorDate);
+    var idx = ((i % 3) + 3) % 3;
+    return sc.order[idx];
   }
 
   /**
@@ -156,34 +217,37 @@
    * @param {string} date 'YYYY-MM-DD'
    * @param {string} mode 'office'(상황실 기준) | 'center'(센터 기준) | 'desk'(내근)
    * @param {number} team 1..4 (센터는 1..3)
+   * @param {object} [schedules] { centerSchedule, officeSchedule } — 생략하면 기본 기준
    * @returns {string} '주'|'야'|'당'|'비'|'휴'|'미'
    */
-  function getShift(date, mode, team) {
+  function getShift(date, mode, team, schedules) {
     if (mode === 'desk') return '미';
+    var sc = normalizeSchedules(schedules);
     if (mode === 'center') {
       if (team < 1 || team > 3) return '미';
-      return centerDutyTeam(date) === team ? '당' : '비';
+      return centerDutyTeam(date, sc.centerSchedule) === team ? '당' : '비';
     }
     // 상황실 기준
-    var i = dayIndex(date);
-    if (i < 4) { // 2027-01-05 전: 센터와 같은 3조 당비비, 4팀은 편성 전
+    var anchor = dateToNum(sc.officeSchedule.anchorDate);
+    var dayNum = dateToNum(date);
+    if (dayNum < anchor) { // 전환일 전: 센터와 같은 3조 당비비, 4팀은 편성 전
       if (team === 4) return '미';
       if (team < 1 || team > 3) return '미';
-      return centerDutyTeam(date) === team ? '당' : '비';
+      return centerDutyTeam(date, sc.centerSchedule) === team ? '당' : '비';
     }
     if (team < 1 || team > 4) return '미';
-    var pos = (((i - 4 + FOUR_OFFSETS[team - 1]) % 4) + 4) % 4;
+    var pos = (((dayNum - anchor + sc.officeSchedule.offsets[team - 1]) % 4) + 4) % 4;
     return FOUR_PATTERN[pos];
   }
 
   // 반대편(다른 화면) 근무 정보
-  function getCounterpart(date, mode) {
-    var i = dayIndex(date);
+  function getCounterpart(date, mode, schedules) {
+    var sc = normalizeSchedules(schedules);
     if (mode === 'center') {
-      if (i < 4) return { type: 'none', text: '' }; // 전환 전에는 상황실=센터 동일
+      if (dateToNum(date) < dateToNum(sc.officeSchedule.anchorDate)) return { type: 'none', text: '' }; // 전환 전에는 상황실=센터 동일
       var days = [], nights = [];
       for (var t = 1; t <= 4; t++) {
-        var s = getShift(date, 'office', t);
+        var s = getShift(date, 'office', t, sc);
         if (s === '주') days.push(t);
         if (s === '야') nights.push(t);
       }
@@ -193,7 +257,7 @@
       };
     }
     if (mode === 'office') {
-      var ct = centerDutyTeam(date);
+      var ct = centerDutyTeam(date, sc.centerSchedule);
       return { type: 'center', centerTeam: ct, text: '센터 당직 ' + ct + '팀' };
     }
     return { type: 'none', text: '' };
@@ -502,7 +566,8 @@
       return res;
     }
 
-    var shift = getShift(date, mode, ctx.team);
+    var schedules = { centerSchedule: ctx.centerSchedule, officeSchedule: ctx.officeSchedule };
+    var shift = getShift(date, mode, ctx.team, schedules);
     res.shift = shift;
     res.label = SHIFT_LABELS[shift];
     res.jointOverride = daily.jointOverride || 'auto';
@@ -540,7 +605,7 @@
 
     // 전날 정보(연속근무 판정)
     var prevDate = addDays(date, -1);
-    var prevShift = getShift(prevDate, mode, ctx.team);
+    var prevShift = getShift(prevDate, mode, ctx.team, schedules);
     res.prevShift = prevShift;
     var prevSpecs = [];
     if (SHIFT_MIN[prevShift]) {
@@ -591,7 +656,8 @@
 
     var days = dates.map(function (d) {
       return computeDay(d, {
-        mode: mode, team: ctx.team, data: data, holidays: holidays, jointMinutes: ctx.jointMinutes
+        mode: mode, team: ctx.team, data: data, holidays: holidays, jointMinutes: ctx.jointMinutes,
+        centerSchedule: ctx.centerSchedule, officeSchedule: ctx.officeSchedule
       });
     });
 
@@ -673,7 +739,7 @@
       monthDates(year, m).forEach(function (date) {
         var daily = data[date]; if (!daily || !daily.attendance || !daily.attendance.length) return;
         if (mode === 'desk') return;
-        var shift = getShift(date, mode, team);
+        var shift = getShift(date, mode, team, { centerSchedule: ctx.centerSchedule, officeSchedule: ctx.officeSchedule });
         if (!SHIFT_MIN[shift]) return;
         daily.attendance.forEach(function (e) {
           if (e.type !== '연가') return;
@@ -770,7 +836,8 @@
       mode: s.mode || 'office', team: s.team || 1, rank: s.rank || '',
       rates: s.rates || DEFAULT_RATES, rateYear: s.rateYear, rank2: s.rank,
       holidays: mergeHolidays(s.extraHolidays), data: (state && state.data) || {},
-      jointMinutes: s.jointMinutes == null ? 30 : s.jointMinutes
+      jointMinutes: s.jointMinutes == null ? 30 : s.jointMinutes,
+      centerSchedule: s.centerSchedule, officeSchedule: s.officeSchedule
     };
     var res = computeMonth(year, month, ctx);
     var rank = s.rank || '';
@@ -990,6 +1057,9 @@
     toMin: toMin, minToHHMM: minToHHMM, minutesToText: minutesToText,
 
     // 근무표
+    DEFAULT_CENTER_SCHEDULE: DEFAULT_CENTER_SCHEDULE, DEFAULT_OFFICE_SCHEDULE: DEFAULT_OFFICE_SCHEDULE,
+    normalizeCenterSchedule: normalizeCenterSchedule, normalizeOfficeSchedule: normalizeOfficeSchedule,
+    normalizeSchedules: normalizeSchedules, isValidCenterOrder: isValidCenterOrder, isValidOfficeOffsets: isValidOfficeOffsets,
     dayIndex: dayIndex, centerDutyTeam: centerDutyTeam, getShift: getShift, getCounterpart: getCounterpart,
     shiftTimeText: shiftTimeText, shiftHoursHours: shiftHoursHours,
 
