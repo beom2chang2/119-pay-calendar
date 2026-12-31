@@ -22,6 +22,7 @@
   --accent: #9AB8DA;
   --accent-ink: #101318;
   --accent-soft: rgba(154, 184, 218, .22);
+  --accent-text: #9AB8DA;
   --sun: #F08080;
   --sat: #8EBAED;
   --danger: #F08080;
@@ -69,6 +70,7 @@
   --accent: #9AB8DA;
   --accent-ink: #101318;
   --accent-soft: rgba(154, 184, 218, .22);
+  --accent-text: #9AB8DA;
   --sun: #F08080;
   --sat: #8EBAED;
   --danger: #F08080;
@@ -93,6 +95,7 @@
   --accent: #93BBA7;
   --accent-ink: #111916;
   --accent-soft: rgba(147, 187, 167, .22);
+  --accent-text: #93BBA7;
   --sun: #F08080;
   --sat: #91A9C0;
   --danger: #F08080;
@@ -117,6 +120,7 @@
   --accent: #6F8374;
   --accent-ink: #FFFFFF;
   --accent-soft: rgba(111, 131, 116, .22);
+  --accent-text: #4A5F50;
   --sun: #BA4949;
   --sat: #486D98;
   --danger: #B94A4A;
@@ -141,6 +145,7 @@
   --accent: #547CA9;
   --accent-ink: #FFFFFF;
   --accent-soft: rgba(84, 124, 169, .2);
+  --accent-text: #3C5F87;
   --sun: #C44D4D;
   --sat: #426FA8;
   --danger: #C24D4D;
@@ -151,6 +156,8 @@
 }
 
 * { box-sizing: border-box; }
+/* v20 — hidden 속성을 display 규칙(.field 등)보다 항상 우선시켜 실제로 숨김 (전일 휴가 시간칸·분 입력칸 등) */
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -278,7 +285,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   position: absolute; left: 3px; right: 3px; bottom: 3px;
   display: block; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   background: transparent; border: 0; box-shadow: none;
-  font-size: 10px; font-weight: 500; color: var(--muted); line-height: 1.2; font-variant-numeric: tabular-nums;
+  font-size: 10.5px; font-weight: 500; color: var(--muted); line-height: 1.2; font-variant-numeric: tabular-nums;
 }
 .cal-cell .cp.cp-t1 { color: var(--cp-t1); }
 .cal-cell .cp.cp-t2 { color: var(--cp-t2); }
@@ -292,7 +299,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .day-head .cp-line.cp-t3 { color: var(--cp-t3); font-weight: 700; }
 
 .mini {
-  display: inline-block; font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 4px; line-height: 1.5;
+  display: inline-block; font-size: 9.5px; font-weight: 700; padding: 0 4px; border-radius: 4px; line-height: 1.5;
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none;
 }
 .mini.leave { background: var(--c-leave); color: var(--c-leave-ink); }
@@ -318,7 +325,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   .badge.big { font-size: 15px; padding: 5px 12px; border-radius: 10px; min-height: 0; }
   .badge.lg-badge { font-size: 11px; padding: 1px 7px; border-radius: 5px; min-height: 0; }
   .cal-cell .cp { font-size: 11px; font-weight: 500; bottom: 5px; }
-  .mini { font-size: 10px; }
+  .mini { font-size: 10.5px; }
   .cal-cell .ev { font-size: 10px; }
   .cal-cell .more { font-size: 10px; }
 }
@@ -330,8 +337,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   .cal-grid { gap: 2px; }
   .cal-weekdays { gap: 2px; }
   .cal-cell .dnum { font-size: 14px; }
-  .badge { font-size: 12px; padding: 2px 1px; border-radius: 6px; }
-  .cal-cell .cp { font-size: 9.5px; left: 1px; right: 1px; }
+  .badge { font-size: 12.5px; padding: 2px 1px; border-radius: 6px; }
+  .cal-cell .cp { font-size: 10.5px; left: 1px; right: 1px; }
 }
 
 /* ---------- 요약 ---------- */
@@ -437,7 +444,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 /* ---------- 모달(바텀시트) ---------- */
 dialog.sheet {
   border: 0; padding: 0; margin: auto 0 0 0; width: 100%; max-width: 100%;
-  max-height: 92vh; background: var(--surface); color: var(--text);
+  max-height: 92vh; max-height: 92dvh; background: var(--surface); color: var(--text);
   border-radius: 16px 16px 0 0; box-shadow: 0 -6px 24px rgba(0, 0, 0, .28);
   overflow: hidden;
 }
@@ -448,7 +455,9 @@ dialog.sheet::backdrop { background: rgba(8, 12, 18, .55); }
   padding: 14px 14px 10px; border-bottom: 1px solid var(--border); flex: none;
 }
 .sheet-head h2 { font-size: 16.5px; font-weight: 800; }
-.sheet-body { padding: 12px 14px max(calc(18px + var(--safe-bottom)), env(safe-area-inset-bottom, 0px)); overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; gap: 12px; }
+.sheet-body { padding: 12px 14px max(calc(18px + var(--safe-bottom)), env(safe-area-inset-bottom, 0px)); overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; gap: 12px; scroll-padding-bottom: 45vh; }
+/* v20 — 모바일 키보드가 올라와도 입력칸이 가리지 않도록 초점 받은 칸이 시트 안에서 보이게 스크롤 여백 확보 */
+.field input, .field select, .field textarea { scroll-margin-top: 16px; scroll-margin-bottom: 45vh; }
 @media (min-width: 640px) {
   dialog.sheet { margin: auto; width: min(560px, calc(100% - 32px)); max-height: 86vh; border-radius: 16px; }
 }
@@ -617,3 +626,120 @@ form.stack { display: grid; gap: 10px; }
 @media (max-width: 360px) {
   .row4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ======================================================================
+   v20 — 사용성(UI/UX) 개선
+   · 메인: 현재 설정(팀·계급·잠정 단가) · 핵심 정보 3칸 카드 · 교대근무 전환 안내 · 첫 사용 안내
+   · 설정: 5개 접이식 그룹(① 내 정보 … ⑤ 데이터 관리)
+   · 입력: 빠른 입력(30분·1시간·2시간) · 저장 전 미리보기 · 모바일 터치 영역 44px
+   ====================================================================== */
+
+/* ---------- 메인: 팀·계급 · 잠정 단가 ---------- */
+.toolbar-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-height: 22px; }
+.toolbar-meta .tm-main { font-size: 12.5px; font-weight: 700; color: var(--muted); letter-spacing: .01em; }
+.prov-tag {
+  display: inline-flex; align-items: center; font-size: 11px; font-weight: 800; padding: 2px 8px;
+  border-radius: 999px; color: var(--accent-text); background: var(--accent-soft); border: 1px solid var(--accent);
+  white-space: nowrap; line-height: 1.5;
+}
+
+/* ---------- 처음 사용 안내 배너 ---------- */
+.onboard-card {
+  display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--accent);
+  border-radius: var(--radius); background: var(--surface);
+}
+.onboard-card .ob-text { font-size: 13px; line-height: 1.5; color: var(--text); }
+.onboard-card .ob-actions { display: flex; gap: 6px; }
+.onboard-card .ob-actions .btn { flex: 1; min-height: 44px; }
+
+/* ---------- 핵심 정보 3칸 카드 (월 선택 바로 아래) ---------- */
+.quick-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.qs-card {
+  min-width: 0; display: grid; align-content: start; gap: 2px; padding: 8px 9px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+}
+.qs-label { font-size: 10.5px; font-weight: 700; color: var(--muted); line-height: 1.3; word-break: keep-all; }
+.qs-value {
+  font-size: 15px; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; color: var(--text);
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.qs-pay .qs-value { color: var(--accent-text); }
+.qs-sub { font-size: 10px; font-weight: 600; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; }
+.qs-prov { color: var(--accent-text); font-weight: 800; white-space: nowrap; }
+@media (min-width: 640px) {
+  .quick-strip { gap: 10px; }
+  .qs-card { padding: 10px 12px; gap: 3px; }
+  .qs-label { font-size: 12px; }
+  .qs-value { font-size: 19px; }
+  .qs-sub { font-size: 11.5px; }
+}
+
+/* ---------- 교대근무 전환 안내 ---------- */
+.transition-guide {
+  margin-top: 10px; padding: 9px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-2); display: grid; gap: 5px;
+}
+.tg-title { font-size: 12px; font-weight: 800; color: var(--text); }
+.tg-row { display: flex; align-items: flex-start; gap: 6px; font-size: 11.5px; line-height: 1.45; }
+.tg-tag { flex: none; font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 5px; line-height: 1.5; }
+.tg-before { background: var(--surface-3); color: var(--muted); }
+.tg-after { background: var(--accent); color: var(--accent-ink); }
+.tg-text { min-width: 0; flex: 1; color: var(--text); }
+.tg-mine { font-size: 11.5px; font-weight: 700; color: var(--text); border-top: 1px dashed var(--border); padding-top: 5px; line-height: 1.45; }
+
+/* ---------- 달력: 휴가·추가근무 칩을 배지 아래 조금 띄워 우선순위 구분 ---------- */
+.cal-cell .mini { margin-top: 1px; }
+
+/* ---------- 모달 내 미리보기 상자 · 빠른 입력 3칸 · 고정 저장줄 ---------- */
+.preview-box {
+  display: grid; gap: 3px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); padding: 8px 10px; font-size: 12.5px; line-height: 1.45; color: var(--text);
+}
+.preview-box .pv-title { font-size: 11px; font-weight: 800; color: var(--muted); }
+.preview-box .pv-line b { font-weight: 800; }
+.preview-box .pv-warn { color: var(--danger); font-weight: 700; }
+.preview-box .pv-muted { color: var(--muted); }
+.preset-row.preset-row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.row-actions.sticky-actions { position: sticky; bottom: 0; background: var(--surface); padding-top: 6px; z-index: 2; }
+
+/* ---------- 설정: 5개 접이식 그룹 ---------- */
+.settings-group { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); overflow: hidden; }
+.settings-group > summary.sg-sum {
+  display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 12px; cursor: pointer;
+  list-style: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+}
+.settings-group > summary.sg-sum::-webkit-details-marker { display: none; }
+.settings-group > summary.sg-sum:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.settings-group[open] > summary.sg-sum { border-bottom: 1px solid var(--border); }
+.sg-num {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border);
+  color: var(--accent); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800;
+}
+.sg-title { flex: none; font-size: 14px; font-weight: 800; color: var(--text); }
+.sg-sub { flex: 1; min-width: 0; font-size: 11px; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-chev { flex: none; font-size: 13px; color: var(--muted); transition: transform .18s ease; }
+.settings-group[open] > summary.sg-sum .sg-chev { transform: rotate(180deg); }
+.settings-group > .sg-body { display: grid; gap: 10px; padding: 10px; }
+.settings-group > .sg-body .settings-block { background: var(--surface); }
+.my-info-now { font-size: 12.5px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 10px; }
+.my-info-now b { font-weight: 800; }
+.team-seg button { min-height: 44px; font-size: 13.5px; }
+.sched-kv { font-size: 12.5px; }
+.sched-kv dd { font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .sg-chev { transition: none; } }
+
+/* ---------- 모바일 터치 영역 44px 확보 ---------- */
+@media (max-width: 639px) {
+  .btn { min-height: 44px; }
+  .btn.icon { width: 44px; height: 44px; }
+  .btn.sm { min-height: 44px; padding: 6px 10px; }
+  .chip { min-height: 44px; }
+  .mode-tabs button { min-height: 44px; }
+  .month-label { min-height: 44px; }
+  .seg button { min-height: 44px; }
+  .extras-list .chip { min-height: 36px; }
+}
+
+/* ---------- 요약 히어로: 잠정 단가 적용 표시 ---------- */
+.hero-prov { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.hero-prov-note { font-size: 11px; color: var(--muted); font-weight: 600; line-height: 1.4; }

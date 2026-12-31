@@ -164,6 +164,22 @@
     } catch (e) { return d; }
   }
 
+  /* v20 — 설정 화면은 5개 접이식 그룹(① 내 정보 … ⑤ 데이터 관리)으로 나눕니다.
+     펼침 상태는 이 변수에 기억해 저장·재그리기(re-render) 뒤에도 유지합니다. */
+  var SETTINGS_GROUPS = [
+    ['info', '①', '내 정보', '계급 · 소속 근무팀'],
+    ['look', '②', '화면 꾸미기', '테마 · 색상 · 표시 방식'],
+    ['work', '③', '근무 기준', '교대 유형 · 전환일 · 근무시간'],
+    ['pay', '④', '수당·연가', '연도별 단가 · 연가 기준 · 공동근무'],
+    ['data', '⑤', '데이터 관리', '백업 · 복원 · 내보내기 · 버전']
+  ];
+  var settingsGroupOpen = { info: true, look: false, work: false, pay: false, data: false };
+  /* v20 — 처음 사용하는 분(저장값 없음)에게만 보이는 안내 배너. 닫으면 이 키로 기억합니다. */
+  var ONBOARD_KEY = 'pay119.onboard';
+  var firstVisit = false;
+  try { firstVisit = !localStorage.getItem(STORAGE_KEY); } catch (e) { }
+  function onboardDismissed() { try { return localStorage.getItem(ONBOARD_KEY) === 'done'; } catch (e) { return true; } }
+
   var state = loadState();
   var view = { year: 2027, month: 1 };
   var modalCtx = { day: null, eventFromDay: null };
@@ -186,7 +202,29 @@
   }
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function uid() { return 'id' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4); }
-  function won(n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; }
+  function won(n) { return comma(Math.round(+n || 0)) + '원'; }
+  /* v20 — 천 단위 쉼표(Intl 지원이 없는 웹뷰에서도 항상 쉼표) */
+  function comma(n) {
+    var s = String(Math.round(+n || 0));
+    var neg = s.charAt(0) === '-';
+    if (neg) s = s.slice(1);
+    s = s.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + s;
+  }
+  /* v20 — 근무시간은 원시 분 대신 시간·분으로 표시 (예: 11040 → '184시간', 90 → '1시간 30분'). 괄호 안에 분을 함께 보여 계산 근거를 유지합니다. */
+  function fmtMin(m) { return C.minutesToText(m); }
+  /* v20 — 근무시간은 시간·분으로 표시 (1시간 미만은 '30분', 그 이상은 '9시간 (540분)') */
+  function fmtMinBoth(m) {
+    m = Math.round(+m || 0);
+    if (Math.abs(m) < 60) return comma(m) + '분';
+    return C.minutesToText(m) + ' (' + comma(m) + '분)';
+  }
+  function dateMD(date) { return parseInt(date.slice(5, 7), 10) + '/' + parseInt(date.slice(8), 10); }
+  function dateKoMD(date) { return parseInt(date.slice(5, 7), 10) + '월 ' + parseInt(date.slice(8), 10) + '일'; }
+  /* v20 — 2027년 단가는 잠정(2026년과 동일 적용)이므로 화면에 '잠정 단가 적용'을 표시합니다. */
+  var PROVISIONAL_RATE_YEAR = 2027;
+  var PROV_LABEL = '잠정 단가 적용';
+  function isProvisionalRateYear(y) { return +y === PROVISIONAL_RATE_YEAR; }
   function fmtDays(n) { return String(Math.round((+n || 0) * 100) / 100); }
   function todayStr() { var d = new Date(); return C.ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
   function toast(msg) {
@@ -313,7 +351,9 @@
    *   별도의 <dialog>를 최상위 레이어에 겹쳐 띄워 사용자 답을 Promise로 받습니다.
    *   사용: askYesNo('삭제할까요?', { okText: '삭제', danger: true }).then(function (ok) { if (!ok) return; ... });
    * ------------------------------------------------------------------ */
-  var askCtx = { resolve: null };
+  /* v20 — closing 표시: settleAsk()가 직접 close()한 뒤 브라우저가 뒤늦게 보내는 'close' 이벤트가
+     바로 이어서 열린 다음 대화상자(전체 초기화 2단계 확인 등)를 닫아 버리지 않게 합니다. */
+  var askCtx = { resolve: null, closing: false };
 
   function confirmEl() { return $('confirmDialog'); }
 
@@ -338,8 +378,11 @@
     var resolve = askCtx.resolve;
     var d = confirmEl();
     if (resolve) askCtx.resolve = null;
+    askCtx.closing = true;
     if (d && d.open) { try { d.close(); } catch (e) { d.open = false; } }
     if (resolve) resolve(!!answer);
+    var unlock = function () { askCtx.closing = false; };
+    try { setTimeout(unlock, 0); } catch (e) { unlock(); }
   }
 
   /* ------------------------------------------------------------------ *
@@ -517,7 +560,8 @@
     if (res.mode === 'desk') {
       var d = res.desk;
       html += '<div class="sec-title"><h2>' + view.month + '월 예상 지급액</h2><small>' + res.rateYear + '년 · ' + esc(s.rank) + '</small></div>';
-      html += '<div class="hero"><div class="label">내근 초과근무 예상 지급액</div><div class="amount">' + won(d.estimatedPay) + '</div><div class="sub">' + view.year + '년 ' + view.month + '월 · 참고용</div></div>';
+      html += '<div class="hero"><div class="label">내근 초과근무 예상 지급액</div><div class="amount">' + won(d.estimatedPay) + '</div><div class="sub">' + view.year + '년 ' + view.month + '월 · 참고용</div>' +
+        (isProvisionalRateYear(res.rateYear) ? '<div class="hero-prov"><span class="prov-tag">' + PROV_LABEL + '</span><span class="hero-prov-note">' + res.rateYear + '년 단가는 잠정 적용 중입니다</span></div>' : '') + '</div>';
       html += '<dl class="kv">' +
         kvRow('출근 기록', d.workDays + '일') +
         kvRow('월 초과근무 합계', C.minutesToText(d.totalOvertimeMin)) +
@@ -532,7 +576,8 @@
     }
 
     html += '<div class="sec-title"><h2>' + view.month + '월 예상 수당</h2><small>' + res.rateYear + '년 · ' + esc(s.rank) + ' · ' + esc(s.mode === 'office' ? '4조' : '3조') + '</small></div>';
-    html += '<div class="hero"><div class="label">전체 수당 (초과 + 야간 + 휴일)</div><div class="amount">' + won(res.pay.total) + '</div><div class="sub">' + view.year + '년 ' + view.month + '월 · 10원 미만 절사 · 참고용</div></div>';
+    html += '<div class="hero"><div class="label">전체 수당 (초과 + 야간 + 휴일)</div><div class="amount">' + won(res.pay.total) + '</div><div class="sub">' + view.year + '년 ' + view.month + '월 · 10원 미만 절사 · 참고용</div>' +
+      (isProvisionalRateYear(res.rateYear) ? '<div class="hero-prov"><span class="prov-tag">' + PROV_LABEL + '</span><span class="hero-prov-note">' + res.rateYear + '년 단가는 2026년과 동일하게 잠정 적용 중입니다</span></div>' : '') + '</div>';
     html += '<div class="pay-cards">' +
       '<div class="pay-card"><div class="label">초과근무수당</div><div class="value">' + won(res.pay.overtime) + '</div><div class="detail">' + res.overtimeHours + '시간 × ' + won(res.rate.overtime) + '</div></div>' +
       '<div class="pay-card"><div class="label">야간수당</div><div class="value">' + won(res.pay.night) + '</div><div class="detail">' + res.nightHours + '시간 × ' + won(res.rate.night) + '</div></div>' +
@@ -544,7 +589,7 @@
     if (deficitMin > 0) {
       html += '<div class="ot-deficit" role="status">' +
         '<span class="ot-deficit-main">기준 대비 -' + esc(C.minutesToText(deficitMin)) + ' 부족</span>' +
-        '<span class="ot-deficit-sub">초과수당 시작까지 ' + Math.floor(deficitMin / 60) + '시간 ' + (deficitMin % 60) + '분 추가근무 필요</span>' +
+        '<span class="ot-deficit-sub">초과수당 시작까지 ' + esc(C.minutesToText(deficitMin)) + ' 추가근무 필요</span>' +
         '</div>';
     }
 
@@ -557,18 +602,18 @@
       '<div class="count-box holiday"><div class="n">' + res.holidayWorkDays + '일</div><div class="t"><i class="cs" style="background:' + esc(shiftBg('duty')) + '"></i>휴일근무</div></div>' +
       '</div>';
 
-    html += '<div class="subhead">시간 계산 (분)</div><dl class="kv">' +
-      kvRow('기본근무시간 (기준)', (res.basicWorkDays * 480) + '분 (' + res.basicWorkDays + '일 × 480분)') +
+    html += '<div class="subhead">시간 계산</div><dl class="kv">' +
+      kvRow('기본근무시간 (기준)', fmtMin(res.basicWorkDays * 480) + ' (' + res.basicWorkDays + '일 × 480분)') +
       kvSep() +
-      kvRow('교대근무 (주·야·당)', res.baseWorkMin + '분') +
-      kvRow('＋ 공동근무', '+' + res.jointMin + '분') +
-      kvRow('＋ 대기·추가근무', '+' + res.extraMin + '분') +
-      kvRow('− 복무·지각 차감', '−' + res.lostMin + '분', 'minus') +
+      kvRow('교대근무 (주·야·당)', fmtMinBoth(res.baseWorkMin)) +
+      kvRow('＋ 공동근무', '+' + fmtMinBoth(res.jointMin)) +
+      kvRow('＋ 대기·추가근무', '+' + fmtMinBoth(res.extraMin)) +
+      kvRow('− 복무·지각 차감', '−' + fmtMinBoth(res.lostMin), 'minus') +
       kvSep() +
-      kvRow('총 실근무시간', res.totalWorkedMin + '분', 'strong') +
-      kvRow('총 공제(기준)시간', res.totalDeductMin + '분', 'strong') +
+      kvRow('총 실근무시간', fmtMinBoth(res.totalWorkedMin), 'strong') +
+      kvRow('총 공제(기준)시간', fmtMinBoth(res.totalDeductMin), 'strong') +
       kvSep() +
-      kvRow('초과근무 인정', res.overtimeMin < 0 ? ('0시간 (기준 대비 ' + deficitMin + '분 부족)') : (res.overtimeHours + '시간 (' + res.overtimeMin + '분)'), 'total') +
+      kvRow('초과근무 인정', res.overtimeMin < 0 ? ('0시간 (기준 대비 ' + fmtMin(deficitMin) + ' 부족)') : (res.overtimeHours + '시간 (' + comma(res.overtimeMin) + '분)'), 'total') +
       kvRow('야간 인정', res.nightHours + '시간 (' + res.nightDays + '일 × 8h)') +
       '</dl>';
     html += '<details class="calc-help"><summary>계산 기준 · 안내 보기</summary><div class="calc-help-body">' +
@@ -631,11 +676,137 @@
     el.innerHTML = html;
   }
 
+  /* ------------------------------------------------------------------ *
+   * 렌더 v20: 메인 핵심 정보(팀·계급·잠정 단가 · 3칸 카드 · 전환 안내 · 첫 사용 안내)
+   * ------------------------------------------------------------------ */
+  /* 지금 보고 있는 달의 예상 수당·연가·다음 근무를 월 선택 바로 아래 3칸 카드로 보여 줍니다. */
+  function workingShiftOf(date) {
+    var s = state.settings;
+    if (s.mode === 'desk') {
+      var holidays = C.mergeHolidays(s.extraHolidays);
+      return (!C.isWeekend(date) && !C.isHoliday(date, holidays)) ? '주' : null;
+    }
+    var sh = C.getShift(date, s.mode, activeTeam(), schedOf());
+    return (sh === '주' || sh === '야' || sh === '당') ? sh : null;
+  }
+  /* 오늘(실제 날짜)부터 가장 가까운 근무일 — 오늘이 근무일이면 '오늘 주간'처럼 표시 */
+  function nextWorkInfo() {
+    var today = todayStr();
+    for (var i = 0; i < 400; i++) {
+      var date = C.addDays(today, i);
+      var sh = workingShiftOf(date);
+      if (sh) {
+        var lbl = C.SHIFT_LABELS[sh];
+        return {
+          date: date, shift: sh, label: lbl, isToday: i === 0,
+          main: (i === 0 ? '오늘 ' : dateMD(date) + ' ') + lbl,
+          sub: dateKoMD(date) + ' (' + WEEKDAYS[C.dow(date)] + ')'
+        };
+      }
+    }
+    return null;
+  }
+  function renderToolbarMeta() {
+    var el = $('toolbarMeta'); if (!el) return;
+    var s = state.settings, res = monthResult();
+    var modeTxt = MODE_LABELS[s.mode] || '4조';
+    var teamTxt = s.mode === 'desk' ? '내근' : activeTeam() + '팀';
+    el.innerHTML = '<span class="tm-main" aria-label="현재 적용 중인 근무 형태와 계급">' + esc(modeTxt) + ' · ' + esc(teamTxt) + ' · ' + esc(s.rank) + '</span>' +
+      (isProvisionalRateYear(res.rateYear) ? '<span class="prov-tag">' + PROV_LABEL + '</span>' : '');
+  }
+  function renderQuickStrip() {
+    var el = $('quickStrip'); if (!el) return;
+    var s = state.settings, res = monthResult();
+    var prov = isProvisionalRateYear(res.rateYear);
+    var isDesk = res.mode === 'desk';
+    var payLbl = isDesk ? '이번 달 예정 지급액' : '이번 달 예상 수당';
+    var payVal = won(isDesk ? (res.desk ? res.desk.estimatedPay : 0) : res.pay.total);
+    var paySub = view.year + '년 ' + view.month + '월' + (prov ? ' · <b class="qs-prov">' + PROV_LABEL + '</b>' : '');
+    var leaveVal, leaveSub;
+    if (isDesk) { leaveVal = '—'; leaveSub = '내근 모드'; }
+    else {
+      var sum = C.annualLeaveSummary(view.year, {
+        mode: s.mode, team: activeTeam(), data: state.data, annualGrant: s.annualGrant,
+        centerSchedule: s.centerSchedule, officeSchedule: s.officeSchedule
+      });
+      leaveVal = fmtDays(sum.remaining) + '일';
+      leaveSub = '사용 ' + fmtDays(sum.used) + '일';
+    }
+    var nw = nextWorkInfo();
+    var nextVal = nw ? nw.main : '—';
+    var nextSub = nw ? nw.sub : '근무 일정 없음';
+    el.innerHTML =
+      '<div class="qs-card qs-pay"><div class="qs-label">' + payLbl + '</div><div class="qs-value">' + payVal + '</div><div class="qs-sub">' + paySub + '</div></div>' +
+      '<div class="qs-card qs-leave"><div class="qs-label">남은 연가</div><div class="qs-value">' + esc(leaveVal) + '</div><div class="qs-sub">' + esc(leaveSub) + '</div></div>' +
+      '<div class="qs-card qs-next"><div class="qs-label">다음 근무</div><div class="qs-value">' + esc(nextVal) + '</div><div class="qs-sub">' + esc(nextSub) + '</div></div>';
+  }
+  /* 보고 있는 달에 교대근무 전환일이 있으면 전환 전후를 나란히 보여 줍니다. */
+  function renderTransitionGuide() {
+    var el = $('transitionGuide'); if (!el) return;
+    var s = state.settings, mode = s.mode;
+    var os = C.normalizeOfficeSchedule(s.officeSchedule);
+    var anchor = os.anchorDate;
+    var anchorYM = anchor.slice(0, 7);
+    if (mode === 'desk' || (view.year + '-' + pad2(view.month)) !== anchorYM) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    var sched = schedOf(), team = activeTeam();
+    var patLabel = C.OFFICE_PATTERN_LABELS[os.pattern] || '주야비휴';
+    var prev = C.addDays(anchor, -1);
+    var prevWD = WEEKDAYS[C.dow(prev)], ancWD = WEEKDAYS[C.dow(anchor)];
+    var preMy = C.getShift(prev, 'center', team, sched);
+    var beforeTxt = '~ ' + dateMD(prev) + '(' + prevWD + ') · 3조 당비비 (' + centerOrderText() + ') · ' +
+      dateMD(prev) + ' ' + team + '팀 ' + (C.SHIFT_LABELS[preMy] || preMy) + (mode === 'office' && team === 4 ? ' (4팀은 전환 후 편성)' : '');
+    var afterTxt, mineTxt, k, dd;
+    if (mode === 'office') {
+      var order = os.pattern === 'dbbb' ? ['당', '비'] : ['주', '야', '비', '휴'];
+      var groups = order.map(function (sh) {
+        var ts = [1, 2, 3, 4].filter(function (t) { return C.getShift(anchor, 'office', t, sched) === sh; });
+        return ts.length ? C.SHIFT_LABELS[sh] + ' ' + ts.join('·') + '팀' : null;
+      }).filter(Boolean);
+      afterTxt = dateMD(anchor) + '(' + ancWD + ')~ · 4조 ' + patLabel + ' · ' + dateMD(anchor) + ' ' + groups.join(' · ');
+      var seq = [dateMD(prev) + ' ' + (C.SHIFT_LABELS[preMy] || preMy) + ' (전환 전)'];
+      for (k = 0; k < 4; k++) {
+        dd = C.addDays(anchor, k);
+        var sv = C.getShift(dd, 'office', team, sched);
+        seq.push(dateMD(dd) + ' ' + (C.SHIFT_LABELS[sv] || sv));
+      }
+      mineTxt = '내 근무(' + team + '팀): ' + seq.join(' → ');
+    } else {
+      var postMy = C.getShift(anchor, 'center', team, sched);
+      afterTxt = dateMD(anchor) + '(' + ancWD + ')~ · 3조는 그대로 당비비 (' + dateMD(anchor) + ' ' + team + '팀 ' + (C.SHIFT_LABELS[postMy] || postMy) + ') · 4조는 이날부터 ' + patLabel + ' 시작';
+      var seq2 = [dateMD(prev) + ' ' + (C.SHIFT_LABELS[preMy] || preMy) + ' (전환 전)'];
+      for (k = 0; k < 3; k++) {
+        dd = C.addDays(anchor, k);
+        var sv2 = C.getShift(dd, 'center', team, sched);
+        seq2.push(dateMD(dd) + ' ' + (C.SHIFT_LABELS[sv2] || sv2));
+      }
+      mineTxt = '내 근무(3조 ' + team + '팀): ' + seq2.join(' → ');
+    }
+    el.innerHTML = '<div class="tg-title">교대근무 전환 안내 · ' + esc(anchor + ' (' + ancWD + ')') + '</div>' +
+      '<div class="tg-row"><span class="tg-tag tg-before">전환 전</span><span class="tg-text">' + esc(beforeTxt) + '</span></div>' +
+      '<div class="tg-row"><span class="tg-tag tg-after">전환 후</span><span class="tg-text">' + esc(afterTxt) + '</span></div>' +
+      '<div class="tg-mine">' + esc(mineTxt) + '</div>';
+  }
+  /* 처음 사용하는 분께만 보이는 안내 배너 (설정 ① 내 정보에서 계급·근무팀 확인) */
+  function renderOnboard() {
+    var el = $('onboardBanner'); if (!el) return;
+    if (!firstVisit || onboardDismissed()) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    var s = state.settings;
+    var teamTxt = s.mode === 'desk' ? '내근' : activeTeam() + '팀';
+    el.innerHTML = '<div class="onboard-card">' +
+      '<div class="ob-text"><b>처음 사용하시나요?</b> ⚙ 설정 → <b>① 내 정보</b>에서 <b>계급</b>과 <b>소속 근무팀</b>을 먼저 확인해 보세요. 지금은 <b>' + esc(MODE_LABELS[s.mode] || '4조') + ' · ' + esc(teamTxt) + ' · ' + esc(s.rank) + '</b>으로 계산하고 있어요.</div>' +
+      '<div class="ob-actions"><button type="button" class="btn sm primary" onclick="App.openSettingsGroup(\'info\')">내 정보 확인</button>' +
+      '<button type="button" class="btn sm" onclick="App.dismissOnboard()">닫기</button></div></div>';
+  }
+  function dismissOnboard() { try { localStorage.setItem(ONBOARD_KEY, 'done'); } catch (e) { } renderOnboard(); }
+
   function render() {
     applyTheme();
     applyColors();
     renderTabs(); renderTeamChips(); renderMonthLabel(); renderCounterpart();
-    renderCalendar(); renderLegend(); renderSummary(); renderLeave(); renderEvents();
+    renderToolbarMeta(); renderQuickStrip(); renderOnboard();
+    renderCalendar(); renderLegend(); renderTransitionGuide(); renderSummary(); renderLeave(); renderEvents();
   }
 
   /* ------------------------------------------------------------------ *
@@ -662,7 +833,7 @@
     } else {
       items.forEach(function (e) {
         var sp = C.attendanceSpec(e, d.shift);
-        var meta = sp ? ('실제 ' + sp.actualMin + '분 · 환산 ' + sp.creditMin + '분' +
+        var meta = sp ? ('실제 ' + fmtMinBoth(sp.actualMin) + ' · 환산 ' + fmtMinBoth(sp.creditMin) +
           (sp.leaveDays ? ' · 공제 ' + fmtDays(sp.leaveDays) + '일' : '') +
           (sp.useDays ? ' · 연차 ' + fmtDays(sp.useDays) + '일' : '')) : '근무일에만 적용됩니다';
         if (e.reason) meta += ' · ' + e.reason;
@@ -739,11 +910,11 @@
     if (d.shift === '야' || d.shift === '당') {
       pills += '<span class="pill ' + (d.nightHours ? 'night-on' : 'off') + '">야간 ' + (d.nightHours ? '인정 8시간' : '미인정') + '</span>';
     }
-    return '<div class="sec"><h3>오늘 계산</h3><div class="calc-lines">' +
-      '<div class="cl"><span>기본근무</span><span>' + d.baseMin + '분</span></div>' +
-      '<div class="cl"><span>− 복무·지각 차감</span><span>' + d.lostMin + '분</span></div>' +
-      '<div class="cl"><span>＋ 공동근무</span><span>' + d.jointMin + '분</span></div>' +
-      '<div class="cl"><span>＋ 대기·추가근무</span><span>' + d.extraMin + '분</span></div>' +
+    return '<div class="sec"><h3>' + esc(dateKoMD(d.date)) + ' 근무 계산</h3><div class="calc-lines">' +
+      '<div class="cl"><span>기본근무</span><span>' + fmtMinBoth(d.baseMin) + '</span></div>' +
+      '<div class="cl"><span>− 복무·지각 차감</span><span>' + fmtMinBoth(d.lostMin) + '</span></div>' +
+      '<div class="cl"><span>＋ 공동근무</span><span>' + fmtMinBoth(d.jointMin) + '</span></div>' +
+      '<div class="cl"><span>＋ 대기·추가근무</span><span>' + fmtMinBoth(d.extraMin) + '</span></div>' +
       '<div class="cl total"><span>총 실근무</span><span>' + C.minutesToText(d.workedMin) + '</span></div></div>' +
       (pills ? '<div class="pills">' + pills + '</div>' : '') + '</div>';
   }
@@ -808,7 +979,7 @@
       body += '<div class="sec"><p class="hint">근무일이 아닙니다' + (d.shift === '미' ? ' (' + esc(C.normalizeOfficeSchedule(state.settings.officeSchedule).anchorDate) + ' 전 4팀은 편성 전)' : '') + '. 비번일 시간외근무만 기록할 수 있어요.</p></div>';
       body += extraListHtml(date, d, daily);
       body += eventsSecHtml(date);
-      if (d.extraMin > 0) body += '<div class="sec"><h3>오늘 계산</h3><div class="calc-lines"><div class="cl total"><span>비번일 시간외근무</span><span>' + C.minutesToText(d.extraMin) + '</span></div></div></div>';
+      if (d.extraMin > 0) body += '<div class="sec"><h3>' + esc(dateKoMD(d.date)) + ' 근무 계산</h3><div class="calc-lines"><div class="cl total"><span>비번일 시간외근무</span><span>' + C.minutesToText(d.extraMin) + '</span></div></div></div>';
     }
     body += '<form class="stack" onsubmit="App.saveMemo(event,\'' + date + '\')"><div class="field"><label for="dayMemo">메모</label>' +
       '<textarea id="dayMemo" name="memo" maxlength="300" placeholder="그날의 메모 (선택)">' + esc(daily.memo || '') + '</textarea></div>' +
@@ -870,11 +1041,12 @@
     var body = '<form class="stack" onsubmit="App.saveAttendance(event,\'' + date + '\',' + (entry ? '\'' + esc(entry.id) + '\'' : 'null') + ')">' +
       '<div class="row2"><div class="field"><label for="attType">구분</label><select id="attType" onchange="App.syncAttendanceForm()">' + typeOpts + '</select></div>' +
       '<div class="field"><label for="attScope">근무 구분</label><select id="attScope" onchange="App.syncAttendanceForm()">' + scopeOpts + '</select></div></div>' +
-      '<div class="row2"><div class="field"><label for="attStart">시작 시각</label><input id="attStart" type="time" value="' + esc(defStart) + '"></div>' +
-      '<div class="field"><label for="attEnd">종료 시각</label><input id="attEnd" type="time" value="' + esc(defEnd) + '"></div></div>' +
+      '<div class="row2" id="attTimeRow"><div class="field"><label for="attStart">시작 시각</label><input id="attStart" type="time" value="' + esc(defStart) + '" oninput="App.updateAttPreview()"></div>' +
+      '<div class="field"><label for="attEnd">종료 시각</label><input id="attEnd" type="time" value="' + esc(defEnd) + '" oninput="App.updateAttPreview()"></div></div>' +
       '<div class="field"><label for="attReason">사유 메모</label><input id="attReason" type="text" maxlength="80" value="' + esc(entry ? entry.reason || '' : '') + '" placeholder="예: 병원 방문"></div>' +
       '<p class="hint" id="attHint"></p>' +
-      '<div class="row-actions"><button type="submit" class="btn primary">저장</button><button type="button" class="btn" onclick="App.backToDay()">취소</button>' +
+      '<div class="preview-box" id="attPreview" aria-live="polite"></div>' +
+      '<div class="row-actions sticky-actions"><button type="submit" class="btn primary">저장</button><button type="button" class="btn" onclick="App.backToDay()">취소</button>' +
       (entry ? '<button type="button" class="btn danger" onclick="App.deleteAttendance(\'' + date + '\',\'' + esc(entry.id) + '\')">삭제</button>' : '') + '</div></form>';
     $('modalBody').innerHTML = body;
     $('modalTitle').textContent = (entry ? '복무 수정' : '복무 추가') + ' · ' + parseInt(date.slice(5, 7), 10) + '/' + parseInt(date.slice(8), 10);
@@ -904,6 +1076,8 @@
     var st = $('attStart'), en = $('attEnd');
     if (st) st.disabled = !isTime;
     if (en) en.disabled = !isTime;
+    /* v20 — 전일·반일 휴가는 시간 입력란이 필요 없으므로 숨기고, 시간 단위일 때만 보입니다. */
+    if ($('attTimeRow')) $('attTimeRow').hidden = !isTime;
     if (isTime && st && !st.value) {
       var shift = getShiftForDate(modalCtx.day);
       var ss = shift === '야' ? '18:00' : '09:00';
@@ -911,6 +1085,31 @@
       if (en) en.value = C.minToHHMM((C.toMin(ss) + 60) % 1440);
     }
     if ($('attHint')) $('attHint').textContent = attendanceHint(type, scopeSel.value);
+    updateAttPreview();
+  }
+
+  /* v20 — 복무 폼의 '저장하면' 미리보기: 실제/환산 시간·공제 일수·연차 사용일수 */
+  function updateAttPreview() {
+    var el = $('attPreview'); if (!el) return;
+    var typeEl = $('attType'), scopeEl = $('attScope');
+    if (!typeEl || !scopeEl) return;
+    var shift = getShiftForDate(modalCtx.day);
+    var parts = scopeEl.value.split('|');
+    var scope = parts[0], half = parts[1] || '오전';
+    var entry = {
+      type: typeEl.value, scope: scope, half: scope === '반일' ? half : null,
+      start: scope === '시간' && $('attStart') ? $('attStart').value : '',
+      end: scope === '시간' && $('attEnd') ? $('attEnd').value : ''
+    };
+    var sp = C.attendanceSpec(entry, shift);
+    if (!sp) {
+      el.innerHTML = '<div class="pv-warn">근무 구간(' + esc(C.shiftTimeText(shift)) + ') 안에 들어오도록 시작·종료 시각을 확인하세요.</div>';
+      return;
+    }
+    var lines = ['실제 <b>' + esc(fmtMinBoth(sp.actualMin)) + '</b> · 환산 <b>' + esc(fmtMinBoth(sp.creditMin)) + '</b>'];
+    if (sp.leaveDays) lines.push('공제 ' + esc(fmtDays(sp.leaveDays)) + '일');
+    if (sp.useDays) lines.push('연차 ' + esc(fmtDays(sp.useDays)) + '일 사용');
+    el.innerHTML = '<div class="pv-title">저장하면</div>' + lines.map(function (ln) { return '<div class="pv-line">' + ln + '</div>'; }).join('');
   }
 
   function saveAttendance(evt, date, id) {
@@ -973,21 +1172,28 @@
       '<button type="button" id="exModeTime" class="' + (mode === 'time' ? 'on' : '') + '" onclick="App.setExtraMode(\'time\')">시간대(시작~종료)</button>' +
       '<button type="button" id="exModeMin" class="' + (mode === 'minutes' ? 'on' : '') + '" onclick="App.setExtraMode(\'minutes\')">분 직접 입력</button>' +
       '</div><input type="hidden" id="exMode" value="' + mode + '"></div>' +
+      '<div class="field"><span class="lbl">빠른 입력</span><div class="preset-row preset-row3" role="group" aria-label="빠른 입력">' +
+      '<button type="button" id="exQuick30" class="btn preset" onclick="App.applyExtraMinutes(30)">30분</button>' +
+      '<button type="button" id="exQuick60" class="btn preset" onclick="App.applyExtraMinutes(60)">1시간</button>' +
+      '<button type="button" id="exQuick120" class="btn preset" onclick="App.applyExtraMinutes(120)">2시간</button>' +
+      '</div></div>' +
       '<div class="field"><span class="lbl">빠른 선택</span><div class="preset-row" role="group" aria-label="빠른 선택">' +
       '<button type="button" id="exPresetDay" class="btn preset" onclick="App.applyExtraPreset(\'day\')">주간 (9시간)</button>' +
       '<button type="button" id="exPresetNight" class="btn preset" onclick="App.applyExtraPreset(\'night\')">야간 (15시간)</button>' +
       '</div></div>' +
       '<div class="row2" id="exRange" ' + (mode === 'minutes' ? 'hidden' : '') + '>' +
-      '<div class="field"><label for="exStart">시작 시각</label><input id="exStart" type="time" value="' + esc(entry && entry.start ? entry.start : '') + '"></div>' +
-      '<div class="field"><label for="exEnd">종료 시각</label><input id="exEnd" type="time" value="' + esc(entry && entry.end ? entry.end : '') + '"></div></div>' +
-      '<div class="field" id="exMinField" ' + (mode === 'time' ? 'hidden' : '') + '><label for="exMinutes">시간(분)</label><input id="exMinutes" type="number" min="0" max="1440" step="10" value="' + (entry && entry.minutes ? entry.minutes : '') + '"></div>' +
+      '<div class="field"><label for="exStart">시작 시각</label><input id="exStart" type="time" value="' + esc(entry && entry.start ? entry.start : '') + '" oninput="App.updateExtraPreview()"></div>' +
+      '<div class="field"><label for="exEnd">종료 시각</label><input id="exEnd" type="time" value="' + esc(entry && entry.end ? entry.end : '') + '" oninput="App.updateExtraPreview()"></div></div>' +
+      '<div class="field" id="exMinField" ' + (mode === 'time' ? 'hidden' : '') + '><label for="exMinutes">시간(분)</label><input id="exMinutes" type="number" min="0" max="1440" step="10" value="' + (entry && entry.minutes ? entry.minutes : '') + '" oninput="App.updateExtraPreview()"></div>' +
       '<div class="field"><label for="exMemo">메모</label><input id="exMemo" type="text" maxlength="80" value="' + esc(entry ? entry.memo || '' : '') + '" placeholder="예: 훈련, 조기출근, 재난망 대응"></div>' +
-      '<p class="hint">조기출근은 시작~종료 시간을 입력하세요(예: 주간 07:00~09:00 → 120분 추가, ' + extraHandoverHint() + '). 밤을 넘기는 시간대(예: 22:00~01:00)도 그대로 입력할 수 있습니다. 편성 근무 시간(주간 09:00~18:00 · 야간 18:00~09:00 · 당직 09:00~09:00)과 겹치는 시간대는 입력할 수 없습니다.</p>' +
-      '<div class="row-actions"><button type="submit" class="btn primary">저장</button><button type="button" class="btn" onclick="App.backToDay()">취소</button>' +
+      '<p class="hint">조기출근은 시작~종료 시간을 입력하세요(예: 주간 07:00~09:00 → 2시간 추가, ' + extraHandoverHint() + '). 밤을 넘기는 시간대(예: 22:00~01:00)도 그대로 입력할 수 있습니다. 편성 근무 시간(주간 09:00~18:00 · 야간 18:00~09:00 · 당직 09:00~09:00)과 겹치는 시간대는 입력할 수 없습니다.</p>' +
+      '<div class="preview-box" id="exPreview" aria-live="polite"></div>' +
+      '<div class="row-actions sticky-actions"><button type="submit" class="btn primary">저장</button><button type="button" class="btn" onclick="App.backToDay()">취소</button>' +
       (entry ? '<button type="button" class="btn danger" onclick="App.deleteExtra(\'' + date + '\',\'' + esc(entry.id) + '\')">삭제</button>' : '') + '</div></form>';
     $('modalBody').innerHTML = body;
     $('modalTitle').textContent = (entry ? '추가근무 수정' : '추가근무 추가') + ' · ' + parseInt(date.slice(5, 7), 10) + '/' + parseInt(date.slice(8), 10);
     openModal($('modalTitle').textContent);
+    updateExtraPreview();
   }
 
   function setExtraMode(mode) {
@@ -996,6 +1202,52 @@
     $('exModeMin').classList.toggle('on', mode === 'minutes');
     $('exRange').hidden = mode !== 'time';
     $('exMinField').hidden = mode !== 'minutes';
+    updateExtraPreview();
+  }
+
+  /* v20 — 빠른 입력(30분·1시간·2시간): 분 직접 입력 모드로 바꾸고 분을 채운 뒤 미리보기를 갱신합니다. */
+  function applyExtraMinutes(m) {
+    m = parseInt(m, 10);
+    if (!(m > 0)) return;
+    setExtraMode('minutes');
+    if ($('exMinutes')) $('exMinutes').value = String(m);
+    updateExtraPreview();
+    toast(fmtMin(m) + ' 빠른 입력을 채웠습니다. 저장을 누르면 기록됩니다.');
+  }
+
+  /* v20 — 추가근무 폼의 '저장하면' 미리보기: 추가 시간·겹침 주의 */
+  function updateExtraPreview() {
+    var el = $('exPreview'); if (!el) return;
+    var modeEl = $('exMode'); if (!modeEl) return;
+    var mode = modeEl.value;
+    var shift = getShiftForDate(modalCtx.day);
+    var working = (shift === '주' || shift === '야' || shift === '당');
+    var label = working ? '대기·추가근무' : '비번일 시간외근무';
+    var entry = null, warn = '';
+    if (mode === 'time') {
+      var st = $('exStart') ? $('exStart').value : '', en = $('exEnd') ? $('exEnd').value : '';
+      if (!st || !en) { el.innerHTML = '<span class="pv-muted">시작·종료 시각을 입력하면 계산 결과가 표시됩니다.</span>'; return; }
+      entry = { mode: 'time', start: st, end: en };
+      var sp = C.extraSpec(entry);
+      if (!sp || sp.minutes <= 0 || sp.minutes >= 1440) { el.innerHTML = '<span class="pv-warn">시간대를 확인하세요(같은 시각이거나 24시간 이상은 안 됩니다).</span>'; return; }
+      if (working) {
+        var win = C.SHIFT_WINDOW[shift];
+        if (sp.a < win[1] && sp.b > win[0]) warn = '편성 근무 시간(' + C.shiftTimeText(shift) + ')과 겹칩니다.';
+        else {
+          var hw = C.handoverWindow(shift, state.settings.jointMinutes);
+          if (hw && sp.a < hw[1] && sp.b > hw[0]) warn = '인수인계 시간대(' + C.minToHHMM(hw[0]) + '~' + C.minToHHMM(hw[1]) + ')와 겹처 공동근무는 0분이 됩니다.';
+        }
+      }
+    } else {
+      var mins = parseInt($('exMinutes') ? $('exMinutes').value : '', 10) || 0;
+      if (!(mins > 0)) { el.innerHTML = '<span class="pv-muted">시간(분)을 입력하면 계산 결과가 표시됩니다.</span>'; return; }
+      entry = { mode: 'minutes', minutes: Math.min(mins, 1440) };
+    }
+    var sp2 = C.extraSpec(entry);
+    if (!sp2) { el.innerHTML = '<span class="pv-warn">시간을 확인하세요.</span>'; return; }
+    el.innerHTML = '<div class="pv-title">저장하면</div>' +
+      '<div class="pv-line">' + label + ' <b>+' + esc(fmtMinBoth(sp2.minutes)) + '</b></div>' +
+      (warn ? '<div class="pv-warn">' + esc(warn) + '</div>' : '');
   }
 
   // 빠른 선택: 주간(09:00~18:00, 9시간) · 야간(18:00~09:00, 15시간)
@@ -1014,6 +1266,7 @@
       if (memoEl && (!memo || memo === '주간 추가근무')) memoEl.value = '야간 추가근무';
       toast('야간 15시간(18:00~09:00)을 채웠습니다');
     }
+    updateExtraPreview();
   }
 
   function saveExtra(evt, date, id) {
@@ -1217,20 +1470,58 @@
   /* ------------------------------------------------------------------ *
    * 설정 모달
    * ------------------------------------------------------------------ */
+  /* v20 — 설정 그룹 하나를 <details> 접이식 블록으로 감쌉니다. 펼침 상태는 settingsGroupOpen에 저장돼
+     다시 그려도 유지됩니다. */
+  function settingsGroupHtml(key, bodyHtml) {
+    var g = null;
+    SETTINGS_GROUPS.forEach(function (row) { if (row[0] === key) g = row; });
+    if (!g) return bodyHtml;
+    var open = !!settingsGroupOpen[key];
+    return '<details class="settings-group" data-group="' + key + '"' + (open ? ' open' : '') + ' ontoggle="App.toggleSettingsGroup(\'' + key + '\', this.open)">' +
+      '<summary class="sg-sum"><span class="sg-num" aria-hidden="true">' + g[1] + '</span><span class="sg-title">' + esc(g[2]) + '</span><span class="sg-sub">' + esc(g[3]) + '</span><span class="sg-chev" aria-hidden="true">▾</span></summary>' +
+      '<div class="sg-body">' + bodyHtml + '</div></details>';
+  }
+
   function renderSettings() {
     var s = state.settings;
     var years = Object.keys(s.rates).map(Number).filter(function (y) { return !isNaN(y); }).sort(function (a, b) { return a - b; });
     var ry = C.rateYearFor(s.rates, s.rateYear);
     var table = s.rates[ry] || {};
+    var cs = C.normalizeCenterSchedule(s.centerSchedule);
+    var os = C.normalizeOfficeSchedule(s.officeSchedule);
     var html = '';
 
-    // 0) 화면 테마 4종 — 각 카드에 실제 달력 모양의 미니 미리보기
-    html += '<div class="settings-block"><h3>화면 테마</h3>' +
+    /* ========== ① 내 정보: 계급 · 소속 근무팀 ========== */
+    var myTeamTxt = s.mode === 'desk' ? '내근' : activeTeam() + '팀';
+    var teamChoiceHtml;
+    if (s.mode === 'desk') {
+      teamChoiceHtml = '<p class="hint">내근 근무자는 근무팀 구분 없이 평일 주간(09:00~18:00)으로 계산합니다.</p>';
+    } else {
+      var teamsList = s.mode === 'office' ? [1, 2, 3, 4] : [1, 2, 3];
+      var curTeam = activeTeam();
+      teamChoiceHtml = '<div class="seg team-seg" id="setTeamSeg" role="group" aria-label="소속 근무팀 선택">' +
+        teamsList.map(function (t) {
+          return '<button type="button" class="' + (t === curTeam ? 'on' : '') + '" data-team="' + t + '" aria-pressed="' + (t === curTeam) + '" onclick="App.setTeamFromSettings(' + t + ')">' + t + '팀</button>';
+        }).join('') + '</div>';
+    }
+    var infoHtml = '<div class="settings-block" id="myInfoBlock"><h3>내 정보</h3>' +
+      '<p class="hint">계급과 소속 근무팀이 수당 계산에 바로 쓰입니다. 바꾸면 즉시 저장되고 달력·요약에 반영됩니다.</p>' +
+      '<div class="my-info-now">지금 적용 중: <b>' + esc(MODE_LABELS[s.mode] || '4조') + ' · ' + esc(myTeamTxt) + ' · ' + esc(s.rank) + '</b></div>' +
+      '<div class="field"><label for="setRank">계급</label><select id="setRank" onchange="App.setRank(this.value)">' +
+      C.RANKS.map(function (r) { return '<option' + (r === s.rank ? ' selected' : '') + '>' + r + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div class="field"><span class="lbl">소속 근무팀</span>' + teamChoiceHtml + '</div></div>';
+    html += settingsGroupHtml('info', infoHtml);
+
+    /* ========== ② 화면 꾸미기: 테마 · 색상 · 근무 탭 순서 ========== */
+    var lookHtml = '';
+    // 화면 테마 4종 — 각 카드에 실제 달력 모양의 미니 미리보기
+    lookHtml += '<div class="settings-block"><h3>화면 테마</h3>' +
       '<p class="hint">지금 테마: <b>' + esc(themeName(s.theme)) + '</b> · 카드마다 실제 달력에 적용되는 모습(날짜·주간/야간/당직 배지·센팀 글자·평일/주말 배경·테두리)을 그대로 보여줘요. 화면 테마를 바꿔도 직접 설정한 근무 색상과 팀 색상은 그대로 유지됩니다.</p>' +
       '<div class="theme-grid">' + THEMES.map(themeCardHtml).join('') + '</div></div>';
 
-    // 0-2) 근무 색상 — 화면 테마와 독립 · 실시간 미리보기 · 자동 저장
-    html += '<div class="settings-block"><h3>근무 색상</h3>' +
+    // 근무 색상 — 화면 테마와 독립 · 실시간 미리보기 · 자동 저장
+    lookHtml += '<div class="settings-block"><h3>근무 색상</h3>' +
       '<p class="hint">내 근무(주간·야간·당직·복무·대기) 배지의 배경색입니다. 바꾸면 달력과 범례에 바로 반영되고 자동 저장돼요. 글자색은 배경에 맞춰 대비가 확보되도록 자동으로 정해집니다.</p>' +
       '<div class="color-preview" id="shiftColorPreview">' +
       COLOR_KEYS.map(function (kv) { return '<span class="badge c-' + kv[0] + '">' + kv[1] + '</span>'; }).join('') +
@@ -1242,8 +1533,8 @@
       }).join('') +
       '<div class="btn-row"><button type="button" class="btn" onclick="App.resetColors()">근무 색상 기본값</button></div></div>';
 
-    // 0-3) 출동대원 근무팀 색상 — 글자색만 · 팀별 변경 · 실시간 미리보기 · 자동 저장
-    html += '<div class="settings-block"><h3>출동대원 근무팀 색상</h3>' +
+    // 출동대원 근무팀 색상 — 글자색만 · 팀별 변경 · 실시간 미리보기 · 자동 저장
+    lookHtml += '<div class="settings-block"><h3>출동대원 근무팀 색상</h3>' +
       '<p class="hint">달력 하단 작은 글씨(센터 당직팀)의 글자색입니다. 배경·테두리·그림자 없이 글자색만 바뀌고, 직접 바꾼 팀 색은 화면 테마를 바꿔도 유지돼요.</p>' +
       '<div class="team-preview" id="teamColorPreview">' +
       [1, 2, 3].map(function (n) { return '<span class="cp-lg cp-t' + n + '">센' + n + '팀</span>'; }).join('') +
@@ -1257,32 +1548,9 @@
       '<div class="btn-row"><button type="button" class="btn" onclick="App.resetTeamColors()">팀 색상 기본값</button>' +
       '<button type="button" class="btn" onclick="App.resetAllColors()">근무·팀 색상 모두 기본값</button></div></div>';
 
-    // 1) 계급·단가표
-    html += '<form class="settings-block" onsubmit="App.savePaySettings(event)">' +
-      '<h3>계급 · 수당 단가표</h3>' +
-      '<div class="row2"><div class="field"><label for="setRank">계급</label><select id="setRank" onchange="App.setRank(this.value)">' +
-      C.RANKS.map(function (r) { return '<option' + (r === s.rank ? ' selected' : '') + '>' + r + '</option>'; }).join('') +
-      '</select></div><div class="field"><label for="setRateYear">적용 연도</label><select id="setRateYear" onchange="App.changeRateYearView(this.value)">' +
-      years.map(function (y) { return '<option value="' + y + '"' + (y === ry ? ' selected' : '') + '>' + y + '년' + (y === 2027 ? ' (잠정)' : '') + '</option>'; }).join('') +
-      '</select></div></div>' +
-      '<table class="rate-table"><thead><tr><th>계급</th><th>시간외(원/h)</th><th>야간(원/h)</th><th>휴일(원/일)</th></tr></thead><tbody>' +
-      C.RANKS.map(function (r) {
-        var row = table[r] || { overtime: 0, night: 0, holiday: 0 };
-        return '<tr class="' + (r === s.rank ? 'current' : '') + '" data-rank="' + r + '"><td>' + r + '</td>' +
-          '<td><input type="number" min="0" step="1" data-rate="' + r + '" data-key="overtime" value="' + row.overtime + '" aria-label="' + r + ' 시간외 단가"></td>' +
-          '<td><input type="number" min="0" step="1" data-rate="' + r + '" data-key="night" value="' + row.night + '" aria-label="' + r + ' 야간 단가"></td>' +
-          '<td><input type="number" min="0" step="1" data-rate="' + r + '" data-key="holiday" value="' + row.holiday + '" aria-label="' + r + ' 휴일 단가"></td></tr>';
-      }).join('') +
-      '</tbody></table>' +
-      '<p class="hint">' + ry + '년 단가표를 수정합니다. 기본값은 2026년 단가표(원본 엑셀 검증값)이며 2027년은 잠정 동일 적용입니다.</p>' +
-      '<div class="btn-row"><button type="submit" class="btn primary">단가 저장</button><button type="button" class="btn" onclick="App.resetRates()">' + ry + '년 기본값으로</button></div>' +
-      '<div class="row2"><div class="field"><label for="newRateYear">새 연도 단가표 추가</label><input id="newRateYear" type="number" min="2026" max="2100" step="1" placeholder="예: 2028"></div>' +
-      '<div class="field"><span class="lbl">&nbsp;</span><button type="button" class="btn" onclick="App.addRateYear()">연도 추가</button></div></div>' +
-      '</form>';
-
-    // 1-1) 근무 탭 순서 (v19) — 상단 4조 · 3조 · 내근 탭이 보이는 순서. 버튼(▲▼)으로 바꾸고 바로 저장합니다.
+    // 근무 탭 순서 (v19) — 상단 4조 · 3조 · 내근 탭이 보이는 순서. 버튼(▲▼)으로 바꾸고 바로 저장합니다.
     var mo = normalizeModeOrder(s.modeOrder);
-    html += '<div class="settings-block" id="modeOrderBlock">' +
+    lookHtml += '<div class="settings-block" id="modeOrderBlock">' +
       '<h3>근무 탭 순서</h3>' +
       '<p class="hint">상단의 <b>4조 · 3조 · 내근</b> 탭이 보이는 순서입니다. 자주 쓰는 근무 형태를 맨 앞으로 옮겨 두면 앱을 열자마자 편해요. 순서는 이 기기에 자동 저장됩니다.</p>' +
       '<div class="mode-order-preview" id="modeOrderPreview" aria-hidden="true">' +
@@ -1301,12 +1569,27 @@
       }).join('') +
       '</ol>' +
       '<div class="btn-row"><button type="button" class="btn" onclick="App.resetModeOrder()">기본 순서 복원</button></div></div>';
+    html += settingsGroupHtml('look', lookHtml);
 
-    // 1-2) 근무표 순환 기준 (3조 당비비 · 4조 주야비휴/당비비비)
-    var cs = C.normalizeCenterSchedule(s.centerSchedule);
-    var os = C.normalizeOfficeSchedule(s.officeSchedule);
+    /* ========== ③ 근무 기준: 교대 유형 · 전환일 · 근무시간 · 순환 기준 · 추가 공휴일 ========== */
     var pat = schedDraftPattern && C.OFFICE_PATTERN_LABELS[schedDraftPattern] ? schedDraftPattern : os.pattern;
     var patLabel = C.OFFICE_PATTERN_LABELS[pat];
+    var workHtml = '<div class="settings-block" id="workBasisBlock"><h3>교대 유형 · 근무시간</h3>' +
+      '<p class="hint">지금 보는 근무 형태를 바꾸면 상단 탭과 달력이 바로 바뀝니다.</p>' +
+      '<div class="field"><label for="setMode">교대 유형</label><select id="setMode" onchange="App.setModeFromSettings(this.value)">' +
+      ['office', 'center', 'desk'].map(function (m) {
+        return '<option value="' + m + '"' + (m === s.mode ? ' selected' : '') + '>' + MODE_LABELS[m] + (m === 'office' ? ' (주야비휴·당비비비)' : (m === 'center' ? ' (당비비)' : ' (평일 주간)')) + '</option>';
+      }).join('') +
+      '</select></div>' +
+      '<dl class="kv sched-kv">' +
+      '<dt>주간</dt><dd>09:00~18:00 · 9시간</dd>' +
+      '<dt>야간</dt><dd>18:00~익일 09:00 · 15시간</dd>' +
+      '<dt>당직</dt><dd>09:00~익일 09:00 · 24시간</dd>' +
+      '<dt>내근</dt><dd>평일 09:00~18:00 · 기본 8시간</dd>' +
+      '<dt>4조 전환일</dt><dd>' + esc(os.anchorDate) + ' (' + esc(C.OFFICE_PATTERN_LABELS[os.pattern] || '주야비휴') + ')</dd>' +
+      '</dl></div>';
+
+    // 근무표 순환 기준 (3조 당비비 · 4조 주야비휴/당비비비)
     var teamOpts = function (selected) {
       return [1, 2, 3].map(function (t) {
         return '<option value="' + t + '"' + (t === selected ? ' selected' : '') + '>' + t + '팀</option>';
@@ -1336,7 +1619,7 @@
       }
       officeExample = '<p class="hint">예: ' + esc(exDays.join(' → ')) + ' → 4일마다 반복</p>';
     }
-    html += '<form class="settings-block" onsubmit="App.saveScheduleSettings(event)">' +
+    workHtml += '<form class="settings-block" onsubmit="App.saveScheduleSettings(event)">' +
       '<h3>근무표 순환 기준</h3>' +
       '<p class="hint">근무표의 기준일과 순환 순서를 바꿀 수 있습니다. 기본값은 현행 근무표(3조 당비비 · 4조 주야비휴)입니다.</p>' +
       '<div class="sched-group"><div class="sched-title">3조 · 당비비</div>' +
@@ -1362,19 +1645,9 @@
       '<div class="btn-row"><button type="submit" class="btn primary">순환 기준 저장</button><button type="button" class="btn" onclick="App.resetSchedules()">기본값 복원</button></div>' +
       '</form>';
 
-    // 2) 연차 · 공동근무
-    html += '<form class="settings-block" onsubmit="App.saveDisplaySettings(event)">' +
-      '<h3>연차 · 공동근무</h3>' +
-      '<div class="row2"><div class="field"><label for="setGrant">연간 연가 부여일수</label><input id="setGrant" type="number" min="0" max="80" step="0.5" value="' + s.annualGrant + '"></div>' +
-      '<div class="field"><label for="setJoint">공동근무(분)</label><input id="setJoint" type="number" min="0" max="120" step="5" value="' + s.jointMinutes + '"></div></div>' +
-      '<p class="hint">' + (handoverTimes()
-        ? '인수인계 시간대: 주간·당직 ' + handoverTimes().dayRange + ' / 야간 ' + handoverTimes().nightRange + ' — 정시 출근 시 이 시간만큼 자동 인정, 조기출근이 이 시간대와 겹치면 0분.'
-        : '공동근무 0분: 자동 인정하지 않습니다.') + '</p>' +
-      '<div class="btn-row"><button type="submit" class="btn primary">저장</button></div></form>';
-
-    // 3) 추가 공휴일
+    // 추가 공휴일 (근무일 계산 기준)
     var extras = Object.keys(s.extraHolidays).sort();
-    html += '<form class="settings-block" onsubmit="App.addExtraHoliday(event)">' +
+    workHtml += '<form class="settings-block" onsubmit="App.addExtraHoliday(event)">' +
       '<h3>추가 공휴일</h3>' +
       '<div class="row2"><div class="field"><label for="hDate">날짜</label><input id="hDate" type="date" required></div>' +
       '<div class="field"><label for="hName">이름</label><input id="hName" type="text" maxlength="20" placeholder="예: 임시휴일"></div></div>' +
@@ -1385,9 +1658,42 @@
           }).join('') + '</div>'
         : '<p class="hint">추가한 공휴일이 없습니다. 2026·2027년 법정 공휴일과 대체공휴일은 기본으로 들어 있어요.</p>') +
       '</form>';
+    html += settingsGroupHtml('work', workHtml);
 
-    // 4) 내보내기 · 백업
-    html += '<div class="settings-block"><h3>내보내기 · 백업</h3>' +
+    /* ========== ④ 수당·연가: 연도별 단가 · 연가 기준 · 공동근무 ========== */
+    var payHtml = '<form class="settings-block" onsubmit="App.savePaySettings(event)">' +
+      '<h3>계급 · 수당 단가표</h3>' +
+      '<p class="hint">계급은 <b>① 내 정보</b>에서 바꾸고, 여기서는 연도별 단가를 편집합니다. 지금 계급: <b>' + esc(s.rank) + '</b></p>' +
+      '<div class="field"><label for="setRateYear">적용 연도</label><select id="setRateYear" onchange="App.changeRateYearView(this.value)">' +
+      years.map(function (y) { return '<option value="' + y + '"' + (y === ry ? ' selected' : '') + '>' + y + '년' + (y === 2027 ? ' (잠정)' : '') + '</option>'; }).join('') +
+      '</select></div>' +
+      '<table class="rate-table"><thead><tr><th>계급</th><th>시간외(원/h)</th><th>야간(원/h)</th><th>휴일(원/일)</th></tr></thead><tbody>' +
+      C.RANKS.map(function (r) {
+        var row = table[r] || { overtime: 0, night: 0, holiday: 0 };
+        return '<tr class="' + (r === s.rank ? 'current' : '') + '" data-rank="' + r + '"><td>' + r + '</td>' +
+          '<td><input type="number" min="0" step="1" data-rate="' + r + '" data-key="overtime" value="' + row.overtime + '" aria-label="' + r + ' 시간외 단가"></td>' +
+          '<td><input type="number" min="0" step="1" data-rate="' + r + '" data-key="night" value="' + row.night + '" aria-label="' + r + ' 야간 단가"></td>' +
+          '<td><input type="number" min="0" step="1" data-rate="' + r + '" data-key="holiday" value="' + row.holiday + '" aria-label="' + r + ' 휴일 단가"></td></tr>';
+      }).join('') +
+      '</tbody></table>' +
+      '<p class="hint">' + ry + '년 단가표를 수정합니다. 기본값은 2026년 단가표(원본 엑셀 검증값)이며 2027년은 잠정 동일 적용입니다.</p>' +
+      '<div class="btn-row"><button type="submit" class="btn primary">단가 저장</button><button type="button" class="btn" onclick="App.resetRates()">' + ry + '년 기본값으로</button></div>' +
+      '<div class="row2"><div class="field"><label for="newRateYear">새 연도 단가표 추가</label><input id="newRateYear" type="number" min="2026" max="2100" step="1" placeholder="예: 2028"></div>' +
+      '<div class="field"><span class="lbl">&nbsp;</span><button type="button" class="btn" onclick="App.addRateYear()">연도 추가</button></div></div>' +
+      '</form>';
+
+    payHtml += '<form class="settings-block" onsubmit="App.saveDisplaySettings(event)">' +
+      '<h3>연차 · 공동근무</h3>' +
+      '<div class="row2"><div class="field"><label for="setGrant">연간 연가 부여일수</label><input id="setGrant" type="number" min="0" max="80" step="0.5" value="' + s.annualGrant + '"></div>' +
+      '<div class="field"><label for="setJoint">공동근무(분)</label><input id="setJoint" type="number" min="0" max="120" step="5" value="' + s.jointMinutes + '"></div></div>' +
+      '<p class="hint">' + (handoverTimes()
+        ? '인수인계 시간대: 주간·당직 ' + handoverTimes().dayRange + ' / 야간 ' + handoverTimes().nightRange + ' — 정시 출근 시 이 시간만큼 자동 인정, 조기출근이 이 시간대와 겹치면 0분.'
+        : '공동근무 0분: 자동 인정하지 않습니다.') + '</p>' +
+      '<div class="btn-row"><button type="submit" class="btn primary">저장</button></div></form>';
+    html += settingsGroupHtml('pay', payHtml);
+
+    /* ========== ⑤ 데이터 관리: 백업 · 복원 · 내보내기 · 버전 · 설치 · 초기화 ========== */
+    var dataHtml = '<div class="settings-block"><h3>내보내기 · 백업</h3>' +
       '<p class="hint">' + view.year + '년 ' + view.month + '월 기준 3개 양식(1. 근무상황 / 3. 비번일 시간외근무 / 5. 시스템 업로드). 성명·주민번호는 빈칸으로 내보내집니다.</p>' +
       '<div class="btn-row"><button type="button" class="btn primary" onclick="App.exportXlsx()">엑셀(.xlsx) 3시트</button>' +
       '<button type="button" class="btn" onclick="App.exportCsvAll()">CSV 3종</button>' +
@@ -1395,16 +1701,15 @@
       '<button type="button" class="btn" onclick="App.pickImport()">백업 불러오기</button></div>' +
       '<p class="hint">기기를 바꾸거나 브라우저 캐시를 지우기 전에 백업 JSON을 꼭 저장해 두세요.</p></div>';
 
-    // 4-2) 앱 버전 · 최신 버전 확인
-    html += '<div class="settings-block"><h3>앱 버전</h3>' +
+    dataHtml += '<div class="settings-block"><h3>앱 버전</h3>' +
       '<div class="version-row"><span class="version-line">버전 ' + esc(APP_VERSION) + ' · 자동 업데이트 지원</span>' +
       '<button type="button" class="btn sm" onclick="App.checkForUpdate()">최신 버전 확인</button></div>' +
       '<p class="hint">앱을 열어 둔 채로 새 버전을 내보내면, 다시 열 때 자동으로 최신 화면을 받아 옵니다. 그래도 예전 화면이 보이면 인터넷이 연결된 상태에서 <b>최신 버전 확인</b>을 눌러 주세요.</p></div>';
 
-    // 5) 설치 안내 · 초기화
-    html += '<div class="settings-block"><h3>홈 화면에 앱처럼 설치</h3><p class="hint">· 안드로이드 크롬: 주소창 오른쪽 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b><br>· 아이폰 사파리: 공유(□↑) → <b>홈 화면에 추가</b><br>· 설치 후에는 인터넷 없이도 작동합니다.</p></div>';
-    html += '<div class="settings-block"><h3>데이터 초기화</h3><p class="hint">모든 기록(일정·복무·추가근무·설정)이 이 브라우저에서 삭제됩니다. 되돌릴 수 없어요.</p>' +
+    dataHtml += '<div class="settings-block"><h3>홈 화면에 앱처럼 설치</h3><p class="hint">· 안드로이드 크롬: 주소창 오른쪽 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b><br>· 아이폰 사파리: 공유(□↑) → <b>홈 화면에 추가</b><br>· 설치 후에는 인터넷 없이도 작동합니다.</p></div>';
+    dataHtml += '<div class="settings-block"><h3>데이터 초기화</h3><p class="hint">모든 기록(일정·복무·추가근무·설정)이 이 브라우저에서 삭제됩니다. 되돌릴 수 없어요.</p>' +
       '<button type="button" class="btn danger" onclick="App.resetAll()">전체 초기화</button></div>';
+    html += settingsGroupHtml('data', dataHtml);
 
     var mBody = $('modalBody');
     var keepScroll = mBody ? (+mBody.scrollTop || 0) : 0;
@@ -1674,6 +1979,39 @@
     toast('근무 탭 순서를 기본(' + modeOrderJoined(DEFAULT_MODE_ORDER) + ')으로 되돌렸습니다');
   }
 
+  // ---- v20 — 설정 5개 그룹(접이식) 펼침 상태 · 내 정보(근무팀·교대 유형) · 첫 사용 안내 ----
+  function toggleSettingsGroup(key, open) {
+    if (Object.prototype.hasOwnProperty.call(settingsGroupOpen, key)) settingsGroupOpen[key] = !!open;
+  }
+  function openSettingsGroup(key) {
+    if (!Object.prototype.hasOwnProperty.call(settingsGroupOpen, key)) return;
+    settingsGroupOpen[key] = true;
+    openSettings();
+    try {
+      var m = $('modalBody');
+      if (m && m.querySelector) {
+        var d = m.querySelector('details.settings-group[data-group="' + key + '"]');
+        if (d && d.scrollIntoView) d.scrollIntoView({ block: 'start' });
+      }
+    } catch (e) { }
+  }
+  function setTeamFromSettings(t) {
+    t = parseInt(t, 10);
+    var s = state.settings;
+    var max = s.mode === 'office' ? 4 : (s.mode === 'center' ? 3 : 0);
+    if (!(t >= 1 && t <= max)) return;
+    if (s.mode === 'center') s.teams.center = t; else s.teams.office = t;
+    s.team = activeTeam();
+    save(); render(); renderSettings();
+    toast(activeTeam() + '팀으로 설정했습니다');
+  }
+  function setModeFromSettings(mode) {
+    if (!MODE_LABELS[mode]) return;
+    switchMode(mode);
+    renderSettings();
+    toast(MODE_LABELS[mode] + (mode === 'desk' ? ' 모드로 바꿨습니다' : ' 기준으로 바꿨습니다'));
+  }
+
   function addExtraHoliday(evt) {
     evt.preventDefault();
     var date = $('hDate').value;
@@ -1824,9 +2162,9 @@
   window.App = {
     openDay: openDay, backToDay: backToDay, closeModal: closeModal,
     setTeam: setTeam, jumpMonth: jumpMonth, openMonthPicker: openMonthPicker,
-    showAttendanceForm: showAttendanceForm, syncAttendanceForm: syncAttendanceForm,
+    showAttendanceForm: showAttendanceForm, syncAttendanceForm: syncAttendanceForm, updateAttPreview: updateAttPreview,
     saveAttendance: saveAttendance, deleteAttendance: deleteAttendance,
-    showExtraForm: showExtraForm, setExtraMode: setExtraMode, applyExtraPreset: applyExtraPreset, saveExtra: saveExtra, deleteExtra: deleteExtra,
+    showExtraForm: showExtraForm, setExtraMode: setExtraMode, applyExtraPreset: applyExtraPreset, applyExtraMinutes: applyExtraMinutes, updateExtraPreview: updateExtraPreview, saveExtra: saveExtra, deleteExtra: deleteExtra,
     setJointOverride: setJointOverride, saveMemo: saveMemo,
     saveDesk: saveDesk, deleteDesk: deleteDesk,
     openEventForm: openEventForm, pickEventColor: pickEventColor, syncEventForm: syncEventForm,
@@ -1836,6 +2174,8 @@
     setShiftColor: setShiftColor, setTeamColor: setTeamColor, resetTeamColors: resetTeamColors, resetAllColors: resetAllColors,
     saveScheduleSettings: saveScheduleSettings, resetSchedules: resetSchedules, setOfficePattern: setOfficePattern,
     moveModeOrder: moveModeOrder, resetModeOrder: resetModeOrder,
+    toggleSettingsGroup: toggleSettingsGroup, openSettingsGroup: openSettingsGroup,
+    setTeamFromSettings: setTeamFromSettings, setModeFromSettings: setModeFromSettings, dismissOnboard: dismissOnboard,
     addExtraHoliday: addExtraHoliday, removeExtraHoliday: removeExtraHoliday,
     exportXlsx: exportXlsx, exportCsvAll: exportCsvAll, exportBackup: exportBackup, pickImport: pickImport, resetAll: resetAll,
     checkForUpdate: checkForUpdate
@@ -1857,6 +2197,18 @@
     });
     $('importFile').addEventListener('change', handleImportFile);
     modalEl().addEventListener('click', function (e) { if (e.target === modalEl()) closeModal(); });
+    /* v20 — 모바일 키보드가 올라와 입력창·팝업이 가려지지 않도록 초점을 받은 입력칸을 시트 가운데로 부드럽게 스크롤합니다. */
+    try {
+      $('modalBody').addEventListener('focusin', function (e) {
+        var t = e && e.target;
+        if (!t || !t.tagName) return;
+        var tag = String(t.tagName).toUpperCase();
+        if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') return;
+        try {
+          setTimeout(function () { if (t.scrollIntoView) t.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 280);
+        } catch (err) { }
+      });
+    } catch (e) { }
     modalEl().addEventListener('close', function () { modalCtx.day = null; modalCtx.eventFromDay = null; });
     $('confirmOk').addEventListener('click', function () { settleAsk(true); });
     $('confirmCancel').addEventListener('click', function () { settleAsk(false); });
@@ -1864,7 +2216,7 @@
     if (cdlg) {
       cdlg.addEventListener('click', function (e) { if (e.target === cdlg) settleAsk(false); });
       cdlg.addEventListener('cancel', function (e) { e.preventDefault(); settleAsk(false); });
-      cdlg.addEventListener('close', function () { if (askCtx.resolve) settleAsk(false); });
+      cdlg.addEventListener('close', function () { if (askCtx.resolve && !askCtx.closing) settleAsk(false); });
     }
   }
 
@@ -1876,7 +2228,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v19';
+  var APP_VERSION = 'v20';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;

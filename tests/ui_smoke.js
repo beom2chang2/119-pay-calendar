@@ -109,7 +109,7 @@
   st = S();
   ok(st.data['2027-01-07'].attendance.length === 1, '수정 시 중복 생성 없음');
   ok(st.data['2027-01-07'].attendance[0].type === '외출' && st.data['2027-01-07'].attendance[0].start === '14:00', '외출로 수정 저장');
-  has(E('modalBody'), '실제 240분 · 환산 240분', '외출 4시간 → 실제·환산 240분');
+  has(E('modalBody'), '실제 4시간 (240분) · 환산 4시간 (240분)', '외출 4시간 → 실제·환산 4시간 (240분)');
   // 근무 구간 밖 시간대는 거부
   App.showAttendanceForm('2027-01-07');
   E('attType').value = '지참'; App.syncAttendanceForm();
@@ -309,7 +309,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v19', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v20', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -925,7 +925,7 @@
   has(E('attHint'), '전일: 당직 2일 / 주간·야간 1일 공제 · 환산시간은 당직 최대 960분, 주·야 최대 480분', '당직 복무 폼 안내 문구');
   E('attType').value = '연가'; E('attScope').value = '전일'; E('attReason').value = '';
   App.saveAttendance(evt(), '2027-01-07', null);
-  has(E('modalBody'), '실제 1440분 · 환산 960분', '당직 전일 연가 — 실제 1440분·환산 960분');
+  has(E('modalBody'), '실제 24시간 (1,440분) · 환산 16시간 (960분)', '당직 전일 연가 — 실제 24시간 (1440분)·환산 16시간 (960분)');
   has(E('modalBody'), '연차 2일', '당직 전일 연가 — 연차 2일');
   has(E('modalBody'), '공제 2일', '당직 전일 연가 — 공제 2일');
   has(E('modalBody'), '자동 판정: <b>0분 (미인정)</b>', '당직 전일 연가 — 공동근무 0분');
@@ -1009,8 +1009,8 @@
   var sumDef = E('summarySection')._html;
   has(E('summarySection'), 'ot-deficit', '초과근무 음수인 달에 부족 시간 안내 상자');
   has(E('summarySection'), '기준 대비 -17시간 부족', '기준 대비 -17시간 부족 배지');
-  has(E('summarySection'), '초과수당 시작까지 17시간 0분 추가근무 필요', '추가근무 필요 시간 안내');
-  has(E('summarySection'), '0시간 (기준 대비 1020분 부족)', '초과근무 인정 줄은 부족 분을 안내');
+  has(E('summarySection'), '초과수당 시작까지 17시간 추가근무 필요', '추가근무 필요 시간 안내');
+  has(E('summarySection'), '0시간 (기준 대비 17시간 부족)', '초과근무 인정 줄은 부족 시간을 안내');
   has(E('summarySection'), '<div class="label">초과근무수당</div><div class="value">0원</div>', '초과근무수당은 0원 유지');
   has(E('summarySection'), 'count-box duty"><div class="n">0일</div><div class="t"><i class="cs" style="background:#F08C87"></i>당직</div>', '당직이 없는 달에도 당직 0일 카드 표시');
   // 2027년 4월 4조 1팀: 초과근무 +480분 → 부족 안내 없음, 기존 표시 유지
@@ -1023,37 +1023,37 @@
   has(E('summarySection'), 'count-box duty"><div class="n">10일</div><div class="t"><i class="cs" style="background:#F08C87"></i>당직</div>', '3조 1팀 1월 당직 10일 카드');
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
 
-  console.log('\n■ UI 15. v15 — 시간 계산 (분) 라벨 정리 (기본근무시간 기준 ↔ 교대근무)');
+  console.log('\n■ UI 15. v15 — 시간 계산 라벨 정리 (기본근무시간 기준 ↔ 교대근무 · v20: 시간·분 표시)');
   var sumV15 = E('summarySection')._html;
-  has(E('summarySection'), '<dt class="">기본근무시간 (기준)</dt><dd class="">9600분 (20일 × 480분)</dd>', '기본근무시간 (기준) 9600분 (20일 × 480분)');
-  has(E('summarySection'), '<dt class="">교대근무 (주·야·당)</dt><dd class="">10620분</dd>', '교대근무 (주·야·당) 10620분(당 1440 + 주 7×540 + 야 6×900)');
-  has(E('summarySection'), '<dt class="">＋ 공동근무</dt><dd class="">+420분</dd>', '＋ 공동근무 +420분');
+  has(E('summarySection'), '<dt class="">기본근무시간 (기준)</dt><dd class="">160시간 (20일 × 480분)</dd>', '기본근무시간 (기준) 160시간 (20일 × 480분)');
+  has(E('summarySection'), '<dt class="">교대근무 (주·야·당)</dt><dd class="">177시간 (10,620분)</dd>', '교대근무 (주·야·당) 177시간 (10,620분)(당 1440 + 주 7×540 + 야 6×900)');
+  has(E('summarySection'), '<dt class="">＋ 공동근무</dt><dd class="">+7시간 (420분)</dd>', '＋ 공동근무 +7시간 (420분)');
   has(E('summarySection'), '<dt class="">＋ 대기·추가근무</dt><dd class="">+0분</dd>', '＋ 대기·추가근무 +0분');
   has(E('summarySection'), '<dt class="minus">− 복무·지각 차감</dt><dd class="minus">−0분</dd>', '− 복무·지각 차감 −0분');
-  has(E('summarySection'), '<dt class="strong">총 실근무시간</dt><dd class="strong">11040분</dd>', '총 실근무시간 11040분 유지');
-  has(E('summarySection'), '<dt class="strong">총 공제(기준)시간</dt><dd class="strong">11040분</dd>', '총 공제(기준)시간 11040분((20+3일) × 480분) 유지');
+  has(E('summarySection'), '<dt class="strong">총 실근무시간</dt><dd class="strong">184시간 (11,040분)</dd>', '총 실근무시간 184시간 (11,040분) 유지');
+  has(E('summarySection'), '<dt class="strong">총 공제(기준)시간</dt><dd class="strong">184시간 (11,040분)</dd>', '총 공제(기준)시간 184시간 (11,040분)((20+3일) × 480분) 유지');
   has(E('summarySection'), '<dt class="total">초과근무 인정</dt><dd class="total">0시간 (0분)</dd>', '초과근무 인정 줄 그대로');
   has(E('summarySection'), '<dt class="">야간 인정</dt><dd class="">56시간 (7일 × 8h)</dd>', '야간 인정 줄 그대로');
   hasNot(E('summarySection'), '<dt class="">기본근무시간</dt>', '옛 기본근무시간 라벨(교대배치 합계) 제거');
   ok(sumV15.indexOf('기본근무시간 (기준)') < sumV15.indexOf('교대근무 (주·야·당)'), '기본근무시간 (기준) 줄이 교대근무 줄보다 위');
-  ok(sumV15.indexOf('교대근무 (주·야·당)') < sumV15.indexOf('10620분'), '10620분은 교대근무 (주·야·당) 줄에 표시');
+  ok(sumV15.indexOf('교대근무 (주·야·당)') < sumV15.indexOf('10,620분'), '10,620분(177시간)은 교대근무 (주·야·당) 줄에 표시');
   ok(sumV15.indexOf('교대근무 (주·야·당)') < sumV15.indexOf('총 실근무시간') && sumV15.indexOf('총 실근무시간') < sumV15.indexOf('총 공제(기준)시간') && sumV15.indexOf('총 공제(기준)시간') < sumV15.indexOf('초과근무 인정') && sumV15.indexOf('초과근무 인정') < sumV15.indexOf('야간 인정'), '시간 계산 (분) 줄 순서: 기준 → 교대근무 → 총 실근무·총 공제 → 초과·야간');
   has(E('summarySection'), '기본근무시간 (기준) = 기본근무일수 20일 × 480분(1일 8시간)', '설명 줄: 기본근무시간 (기준)');
   has(E('summarySection'), '총 공제(기준)시간 = (기본근무 20일 + 휴일근무 3일 − 연가 등 0일) × 480분 − 지참·외출·조퇴 등 환산분 0분', '설명 줄: 총 공제(기준)시간');
   hasNot(E('summarySection'), '총 공제 = (', '옛 “총 공제 =” 설명 줄 제거');
   // 2027년 4월 4조 3팀: 기준 22일 × 480 = 10560분, 교대근무 10080분 — 계산 수치는 그대로
   App.setTeam(3); App.jumpMonth(2027, 4);
-  has(E('summarySection'), '<dt class="">기본근무시간 (기준)</dt><dd class="">10560분 (22일 × 480분)</dd>', '4월 3팀 기본근무시간 (기준) 10560분 (22일 × 480분)');
-  has(E('summarySection'), '<dt class="">교대근무 (주·야·당)</dt><dd class="">10080분</dd>', '4월 3팀 교대근무 10080분');
-  has(E('summarySection'), '<dt class="strong">총 실근무시간</dt><dd class="strong">10500분</dd>', '4월 3팀 총 실근무시간 10500분 유지');
-  has(E('summarySection'), '<dt class="strong">총 공제(기준)시간</dt><dd class="strong">11520분</dd>', '4월 3팀 총 공제(기준)시간 11520분 유지');
-  has(E('summarySection'), '<dt class="total">초과근무 인정</dt><dd class="total">0시간 (기준 대비 1020분 부족)</dd>', '4월 3팀 초과근무 인정 줄 그대로');
+  has(E('summarySection'), '<dt class="">기본근무시간 (기준)</dt><dd class="">176시간 (22일 × 480분)</dd>', '4월 3팀 기본근무시간 (기준) 176시간 (22일 × 480분)');
+  has(E('summarySection'), '<dt class="">교대근무 (주·야·당)</dt><dd class="">168시간 (10,080분)</dd>', '4월 3팀 교대근무 168시간 (10,080분)');
+  has(E('summarySection'), '<dt class="strong">총 실근무시간</dt><dd class="strong">175시간 (10,500분)</dd>', '4월 3팀 총 실근무시간 175시간 (10,500분) 유지');
+  has(E('summarySection'), '<dt class="strong">총 공제(기준)시간</dt><dd class="strong">192시간 (11,520분)</dd>', '4월 3팀 총 공제(기준)시간 192시간 (11,520분) 유지');
+  has(E('summarySection'), '<dt class="total">초과근무 인정</dt><dd class="total">0시간 (기준 대비 17시간 부족)</dd>', '4월 3팀 초과근무 인정 줄 그대로');
   // 3조 1팀 1월: 기준 9600분 · 교대근무 14400분 · 총 실근무 14700분 · 총 공제 11520분 · 초과 53시간
   switchTab('center'); App.setTeam(1); App.jumpMonth(2027, 1);
-  has(E('summarySection'), '<dt class="">기본근무시간 (기준)</dt><dd class="">9600분 (20일 × 480분)</dd>', '3조 1팀 기본근무시간 (기준) 9600분');
-  has(E('summarySection'), '<dt class="">교대근무 (주·야·당)</dt><dd class="">14400분</dd>', '3조 1팀 교대근무 14400분');
-  has(E('summarySection'), '<dt class="strong">총 공제(기준)시간</dt><dd class="strong">11520분</dd>', '3조 1팀 총 공제(기준)시간 11520분((20+4일) × 480분)');
-  has(E('summarySection'), '<dt class="total">초과근무 인정</dt><dd class="total">53시간 (3180분)</dd>', '3조 1팀 초과근무 인정 53시간 유지');
+  has(E('summarySection'), '<dt class="">기본근무시간 (기준)</dt><dd class="">160시간 (20일 × 480분)</dd>', '3조 1팀 기본근무시간 (기준) 160시간 (20일 × 480분)');
+  has(E('summarySection'), '<dt class="">교대근무 (주·야·당)</dt><dd class="">240시간 (14,400분)</dd>', '3조 1팀 교대근무 240시간 (14,400분)');
+  has(E('summarySection'), '<dt class="strong">총 공제(기준)시간</dt><dd class="strong">192시간 (11,520분)</dd>', '3조 1팀 총 공제(기준)시간 192시간 (11,520분)((20+4일) × 480분)');
+  has(E('summarySection'), '<dt class="total">초과근무 인정</dt><dd class="total">53시간 (3,180분)</dd>', '3조 1팀 초과근무 인정 53시간 유지');
   has(E('summarySection'), '<dt class="">야간 인정</dt><dd class="">80시간 (10일 × 8h)</dd>', '3조 1팀 야간 인정 80시간 유지');
   // 화면 복귀 — 4조 1팀 2027년 1월
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
@@ -1068,7 +1068,7 @@
   ok(sumV16.split('<details class="calc-help">').length - 1 === 1, '교대 모드 요약 아코디언은 1개');
   var dStart = sumV16.indexOf('<details class="calc-help">');
   var dEnd = sumV16.indexOf('</details>', dStart);
-  ok(dStart > sumV16.indexOf('시간 계산 (분)') && dStart > sumV16.indexOf('야간 인정'), '아코디언은 시간 계산 (분) 목록 아래에 위치');
+  ok(dStart > sumV16.indexOf('시간 계산') && dStart > sumV16.indexOf('야간 인정'), '아코디언은 시간 계산 목록 아래에 위치');
   ok(dEnd > dStart && sumV16.slice(dEnd) === '</details>', '아코디언이 요약 섹션 끝에서 닫힘');
   var dBody = sumV16.slice(dStart, dEnd);
   has(dBody, '기본근무시간 (기준) = 기본근무일수 20일 × 480분(1일 8시간)', '아코디언 안에 시간 계산 설명 줄 보존');
@@ -1319,6 +1319,231 @@
   E('modalClose')._listeners.click[0]();
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
   ok(cellOf('2027-01-07').indexOf('<span class="badge shift-주">주간</span>') >= 0 && E('monthLabel').textContent === '2027년 1월', 'v19 순서 테스트 후 달력·월 표시 정상');
+
+
+  console.log('\n■ UI 19. v20 — 핵심 정보 3칸 카드 · 팀·계급·잠정 단가 · 전환 안내 · 입력 개선 · 설정 5그룹 · 첫 사용 안내');
+  // 깨끗한 기본 상태로 시작
+  App.resetAll();
+  answerAsk(true, true);
+  answerAsk(true);
+  App.jumpMonth(2027, 1);
+  switchTab('office'); App.setTeam(1);
+  // 19-1) 첫 사용 안내 배너 (저장값 없던 첫 로드라 보임)
+  ok(E('onboardBanner').hidden === false, 'v20 새 사용자(저장값 없음) 첫 사용 안내 배너 표시');
+  has(E('onboardBanner'), '처음 사용하시나요?', 'v20 안내 배너 문구');
+  has(E('onboardBanner'), '① 내 정보', 'v20 안내 배너 — 설정 ① 내 정보 안내');
+  has(E('onboardBanner'), '계급', 'v20 안내 배너 — 계급 확인');
+  has(E('onboardBanner'), '소속 근무팀', 'v20 안내 배너 — 소속 근무팀 확인');
+  has(E('onboardBanner'), "App.openSettingsGroup('info')", 'v20 안내 배너 → 내 정보 확인 버튼');
+  has(E('onboardBanner'), 'App.dismissOnboard()', 'v20 안내 배너 → 닫기 버튼');
+  // 19-2) 메인 3칸 카드
+  has(E('quickStrip'), '이번 달 예상 수당', 'v20 quick strip 1 — 이번 달 예상 수당');
+  has(E('quickStrip'), '538,370원', 'v20 quick strip 1 — 538,370원 (천 단위 쉼표)');
+  has(E('quickStrip'), '남은 연가', 'v20 quick strip 2 — 남은 연가');
+  has(E('quickStrip'), '21일', 'v20 quick strip 2 — 남은 연가 21일');
+  has(E('quickStrip'), '다음 근무', 'v20 quick strip 3 — 다음 근무');
+  ok(/<div class="qs-value">(오늘 (주간|야간|당직)|\d+\/\d+ (주간|야간|당직))<\/div>/.test(txt(E('quickStrip'))), 'v20 quick strip 3 — 오늘/M/D + 근무 유형');
+  has(E('quickStrip'), '잠정 단가 적용', 'v20 quick strip — 잠정 단가 적용 표시');
+  has(E('toolbarMeta'), '4조 · 1팀 · 소방교', 'v20 툴바 메타 — 근무 형태 · 팀 · 계급');
+  has(E('toolbarMeta'), '잠정 단가 적용', 'v20 툴바 메타 — 잠정 단가 적용 배지');
+  has(E('summarySection'), '잠정 단가 적용', 'v20 요약 히어로 — 잠정 단가 적용 표시');
+  has(E('summarySection'), '2027년 단가는 2026년과 동일하게 잠정 적용 중입니다', 'v20 요약 히어로 — 잠정 단가 안내 문구');
+  ok(E('summarySection')._html.indexOf('<div class="amount">538,370원</div>') >= 0, 'v20 합계 금액 538,370원 (쉼표)');
+  has(E('summarySection'), '<div class="value">234,920원</div>', 'v20 야간수당 234,920원 (쉼표)');
+  // 잠정 단가 해제(2026년 적용) → 표시 사라짐
+  App.changeRateYearView('2026');
+  hasNot(E('quickStrip'), '잠정 단가 적용', 'v20 2026년 단가 적용 시 잠정 표시 없음');
+  hasNot(E('toolbarMeta'), '잠정 단가 적용', 'v20 2026년 단가 적용 시 툴바 잠정 배지 없음');
+  App.changeRateYearView('2027');
+  has(E('quickStrip'), '잠정 단가 적용', 'v20 2027년 단가로 되돌리면 잠정 표시 복귀');
+  // 19-3) 교대근무 전환 안내
+  ok(E('transitionGuide').hidden === false, 'v20 전환 안내 표시(2027-01)');
+  has(E('transitionGuide'), '교대근무 전환 안내 · 2027-01-05 (화)', 'v20 전환 안내 제목');
+  has(E('transitionGuide'), '<span class="tg-tag tg-before">전환 전</span>', 'v20 전환 전 태그');
+  has(E('transitionGuide'), '<span class="tg-tag tg-after">전환 후</span>', 'v20 전환 후 태그');
+  has(E('transitionGuide'), '~ 1/4(월) · 3조 당비비 (2팀→3팀→1팀 순환) · 1/4 1팀 비번', 'v20 전환 전 날짜·기준 차이');
+  has(E('transitionGuide'), '1/5(화)~ · 4조 주야비휴 · 1/5 주간 3팀 · 야간 2팀 · 비번 1팀 · 휴무 4팀', 'v20 전환 후 날짜·기준 차이');
+  has(E('transitionGuide'), '내 근무(1팀): 1/4 비번 (전환 전) → 1/5 비번 → 1/6 휴무 → 1/7 주간 → 1/8 야간', 'v20 내 근무 전환 전후 흐름');
+  App.jumpMonth(2027, 2);
+  ok(E('transitionGuide').hidden === true && E('transitionGuide')._html === '', 'v20 전환일 없는 달(2027-02)에는 전환 안내 숨김');
+  App.jumpMonth(2027, 1);
+  switchTab('center');
+  has(E('transitionGuide'), '3조는 그대로 당비비', 'v20 3조 보기 전환 안내 — 3조는 당비비 계속');
+  has(E('transitionGuide'), '4조는 이날부터 주야비휴 시작', 'v20 3조 보기 전환 안내 — 4조 전환');
+  switchTab('desk');
+  ok(E('transitionGuide').hidden === true, 'v20 내근 보기에서는 전환 안내 숨김');
+  switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
+  // 전환일을 바꾸면 안내도 그 달로 이동
+  E('btnSettings')._listeners.click[0]();
+  E('setOfficeAnchor').value = '2027-02-01';
+  App.saveScheduleSettings(evt());
+  E('modalClose')._listeners.click[0]();
+  App.jumpMonth(2027, 2);
+  has(E('transitionGuide'), '교대근무 전환 안내 · 2027-02-01 (월)', 'v20 사용자 지정 전환일이 있는 달에 안내 표시');
+  App.jumpMonth(2027, 1);
+  ok(E('transitionGuide').hidden === true, 'v20 1월에는 안내 숨김(전환일 2/1)');
+  E('btnSettings')._listeners.click[0]();
+  App.resetSchedules(); answerAsk(true);
+  E('modalClose')._listeners.click[0]();
+  App.jumpMonth(2027, 1);
+  has(E('transitionGuide'), '교대근무 전환 안내 · 2027-01-05 (화)', 'v20 순환 기준 복원 후 전환 안내 원복');
+
+  // 19-4) 날짜별 계산 제목 · 시간·분 표시
+  App.openDay('2027-01-07');
+  has(E('modalBody'), '<h3>1월 7일 근무 계산</h3>', 'v20 날짜 상세 계산 제목 = 1월 7일 근무 계산');
+  hasNot(E('modalBody'), '오늘 계산', 'v20 “오늘 계산” 문구 제거');
+  has(E('modalBody'), '<div class="cl"><span>기본근무</span><span>9시간 (540분)</span></div>', 'v20 일별 기본근무 9시간 (540분)');
+  has(E('modalBody'), '<div class="cl"><span>＋ 공동근무</span><span>30분</span></div>', 'v20 일별 공동근무 30분(1시간 미만은 분만)');
+  has(E('modalBody'), '<span>총 실근무</span><span>9시간 30분</span>', 'v20 일별 총 실근무 9시간 30분');
+  // 19-5) 추가근무 빠른 입력(30분·1시간·2시간) · 미리보기 · 숨김
+  App.showExtraForm('2027-01-07');
+  has(E('modalBody'), '빠른 입력', 'v20 추가근무 폼 — 빠른 입력 줄');
+  has(E('modalBody'), 'App.applyExtraMinutes(30)', 'v20 빠른 입력 30분 버튼');
+  has(E('modalBody'), 'App.applyExtraMinutes(60)', 'v20 빠른 입력 1시간 버튼');
+  has(E('modalBody'), 'App.applyExtraMinutes(120)', 'v20 빠른 입력 2시간 버튼');
+  has(E('modalBody'), '>30분</button>', 'v20 빠른 입력 30분 라벨');
+  has(E('modalBody'), '>1시간</button>', 'v20 빠른 입력 1시간 라벨');
+  has(E('modalBody'), '>2시간</button>', 'v20 빠른 입력 2시간 라벨');
+  has(E('modalBody'), 'id="exPreview"', 'v20 추가근무 미리보기 상자');
+  has(E('modalBody'), 'oninput="App.updateExtraPreview()"', 'v20 추가근무 입력 oninput → 미리보기 갱신');
+  // 시간대 모드: 시간대 입력 보임, 분 입력 숨김
+  ok(E('exRange').hidden === false && E('exMinField').hidden === true, 'v20 시간대 모드 — 시작·종료 보임·분 입력 숨김');
+  has(E('exPreview'), '시작·종료 시각을 입력하면 계산 결과가 표시됩니다', 'v20 시간대 모드 미리보기 안내');
+  E('exStart').value = '07:00'; E('exEnd').value = '09:00'; App.updateExtraPreview();
+  has(E('exPreview'), '대기·추가근무 <b>+2시간 (120분)</b>', 'v20 시간대 모드 미리보기 — +2시간 (120분)');
+  has(E('exPreview'), '인수인계 시간대(08:30~09:00)', 'v20 조기출근 겹침 경고 미리보기');
+  E('exStart').value = '10:00'; E('exEnd').value = '12:00'; App.updateExtraPreview();
+  has(E('exPreview'), '편성 근무 시간(09:00~18:00)과 겹칩니다', 'v20 편성 근무 겹침 경고 미리보기');
+  E('exStart').value = ''; E('exEnd').value = ''; App.updateExtraPreview();
+  // 1시간 빠른 입력 → 분 직접 입력 모드로 바뀌고 시간대 입력 숨김
+  App.applyExtraMinutes(60);
+  ok(E('exMode').value === 'minutes' && E('exMinutes').value === '60', 'v20 1시간 빠른 입력 → 분 모드 + 60');
+  ok(E('exRange').hidden === true && E('exMinField').hidden === false, 'v20 분 직접 입력 모드 — 시작·종료 숨김, 분 입력 보임');
+  has(E('exPreview'), '대기·추가근무 <b>+1시간 (60분)</b>', 'v20 분 모드 미리보기 — +1시간 (60분)');
+  has(E('toast'), '1시간 빠른 입력을 채웠습니다', 'v20 빠른 입력 토스트');
+  App.saveExtra(evt(), '2027-01-07', null);
+  var ex20 = S().data['2027-01-07'].extra;
+  ok(ex20.length === 1 && ex20[0].mode === 'minutes' && ex20[0].minutes === 60, 'v20 1시간 빠른 입력 저장 (분 60)');
+  has(E('modalBody'), '분 직접입력', 'v20 저장 후 목록 — 분 직접입력');
+  has(E('modalBody'), '1시간 (60분)', 'v20 저장 후 목록 — 1시간 (60분)');
+  has(cellOf('2027-01-07'), '<span class="mini standby">+1시간</span>', 'v20 달력 칸 추가근무 +1시간 칩');
+  // 수정 — 30분으로
+  App.showExtraForm('2027-01-07', ex20[0].id);
+  ok(E('exMinutes').value === '60' && E('exRange').hidden === true, 'v20 수정 폼 — 분 60 · 시간대 숨김');
+  App.applyExtraMinutes(30);
+  ok(E('exMinutes').value === '30', 'v20 수정 시 30분 빠른 입력');
+  App.saveExtra(evt(), '2027-01-07', ex20[0].id);
+  ok(S().data['2027-01-07'].extra.length === 1 && S().data['2027-01-07'].extra[0].minutes === 30, 'v20 추가근무 수정 → 30분');
+  // 삭제
+  App.deleteExtra('2027-01-07', S().data['2027-01-07'].extra[0].id);
+  answerAsk(true);
+  ok(!(S().data['2027-01-07'] && S().data['2027-01-07'].extra), 'v20 추가근무 삭제');
+  // 2시간 빠른 입력도 같은 방식
+  App.showExtraForm('2027-01-07'); App.applyExtraMinutes(120);
+  ok(E('exMinutes').value === '120' && E('exMode').value === 'minutes', 'v20 2시간 빠른 입력 → 120');
+  App.saveExtra(evt(), '2027-01-07', null);
+  ok(S().data['2027-01-07'].extra[0].minutes === 120, 'v20 2시간 저장');
+  App.deleteExtra('2027-01-07', S().data['2027-01-07'].extra[0].id); answerAsk(true);
+
+  // 19-6) 복무(휴가) 폼 — 전일이면 시간 입력란 숨김, 시간 단위만 표시 · 미리보기
+  App.showAttendanceForm('2027-01-07');
+  ok(E('attTimeRow').hidden === true, 'v20 전일 연가 — 시간 입력란 숨김');
+  has(E('modalBody'), 'id="attTimeRow"', 'v20 시간 입력란 묶음 attTimeRow');
+  has(E('modalBody'), 'id="attPreview"', 'v20 복무 미리보기 상자');
+  has(E('modalBody'), 'oninput="App.updateAttPreview()"', 'v20 복무 시각 oninput → 미리보기 갱신');
+  has(E('attPreview'), '<b>9시간 (540분)</b>', 'v20 전일 연가 미리보기 — 실제 9시간 (540분)');
+  has(E('attPreview'), '<b>8시간 (480분)</b>', 'v20 전일 연가 미리보기 — 환산 8시간 (480분)');
+  has(E('attPreview'), '공제 1일', 'v20 전일 연가 미리보기 — 공제 1일');
+  has(E('attPreview'), '연차 1일 사용', 'v20 전일 연가 미리보기 — 연차 1일 사용');
+  E('attScope').value = '시간'; App.syncAttendanceForm();
+  ok(E('attTimeRow').hidden === false && E('attStart').disabled === false, 'v20 시간 단위 — 시간 입력란 표시');
+  E('attStart').value = '14:00'; E('attEnd').value = '18:00'; App.updateAttPreview();
+  has(E('attPreview'), '<b>4시간 (240분)</b>', 'v20 시간 단위 미리보기 — 4시간 (240분)');
+  E('attScope').value = '전일'; App.syncAttendanceForm();
+  ok(E('attTimeRow').hidden === true, 'v20 전일로 되돌리면 시간 입력란 다시 숨김');
+  // 저장 → 목록에 시간·분 표시
+  E('attType').value = '연가'; E('attScope').value = '전일'; E('attReason').value = '';
+  App.saveAttendance(evt(), '2027-01-07', null);
+  has(E('modalBody'), '실제 9시간 (540분) · 환산 8시간 (480분)', 'v20 복무 목록 — 시간·분 표시');
+  ok(E('quickStrip')._html.indexOf('20일') >= 0, 'v20 전일 연가 후 quick strip 남은 연가 20일');
+  // 정리 — 연가 삭제
+  App.deleteAttendance('2027-01-07', S().data['2027-01-07'].attendance[0].id);
+  answerAsk(true);
+  E('modalClose')._listeners.click[0]();
+  ok(E('quickStrip')._html.indexOf('21일') >= 0, 'v20 연가 삭제 후 남은 연가 21일');
+
+  // 19-7) 설정 5개 접이식 그룹
+  E('btnSettings')._listeners.click[0]();
+  var setHtml20 = txt(E('modalBody'));
+  ok((setHtml20.match(/<details class="settings-group"/g) || []).length === 5, 'v20 설정 5개 접이식 그룹');
+  ['info', 'look', 'work', 'pay', 'data'].forEach(function (k) {
+    has(E('modalBody'), 'data-group="' + k + '"', 'v20 설정 그룹 ' + k);
+    has(E('modalBody'), "App.toggleSettingsGroup('" + k + "', this.open)", 'v20 설정 그룹 ' + k + ' ontoggle');
+  });
+  ok(/<details class="settings-group" data-group="info" open/.test(setHtml20), 'v20 설정 첫 화면 — ① 내 정보만 펼침(open)');
+  ok(!/data-group="(look|work|pay|data)" open/.test(setHtml20), 'v20 나머지 그룹은 접힘');
+  ['①', '②', '③', '④', '⑤'].forEach(function (n) { has(E('modalBody'), '>' + n + '</span>', 'v20 설정 그룹 번호 ' + n); });
+  has(E('modalBody'), '<span class="sg-title">내 정보</span>', 'v20 ① 내 정보 그룹');
+  has(E('modalBody'), '<span class="sg-title">화면 꾸미기</span>', 'v20 ② 화면 꾸미기 그룹');
+  has(E('modalBody'), '<span class="sg-title">근무 기준</span>', 'v20 ③ 근무 기준 그룹');
+  has(E('modalBody'), '<span class="sg-title">수당·연가</span>', 'v20 ④ 수당·연가 그룹');
+  has(E('modalBody'), '<span class="sg-title">데이터 관리</span>', 'v20 ⑤ 데이터 관리 그룹');
+  has(E('modalBody'), '<h3>내 정보</h3>', 'v20 ① 안에 내 정보 블록');
+  has(E('modalBody'), '지금 적용 중: <b>4조 · 1팀 · 소방교</b>', 'v20 ① 지금 적용 중 표시');
+  has(E('modalBody'), 'id="setTeamSeg"', 'v20 ① 소속 근무팀 선택 세그먼트');
+  has(E('modalBody'), 'App.setTeamFromSettings(4)', 'v20 ① 4팀 버튼');
+  has(E('modalBody'), 'App.setTeamFromSettings(1)', 'v20 ① 1팀 버튼');
+  has(E('modalBody'), '<h3>교대 유형 · 근무시간</h3>', 'v20 ③ 교대 유형·근무시간 블록');
+  has(E('modalBody'), 'id="setMode"', 'v20 ③ 교대 유형 select');
+  has(E('modalBody'), 'App.setModeFromSettings(this.value)', 'v20 ③ 교대 유형 onchange');
+  has(E('modalBody'), '09:00~18:00 · 9시간', 'v20 ③ 주간 근무시간');
+  has(E('modalBody'), '18:00~익일 09:00 · 15시간', 'v20 ③ 야간 근무시간');
+  has(E('modalBody'), '09:00~익일 09:00 · 24시간', 'v20 ③ 당직 근무시간');
+  has(E('modalBody'), '4조 전환일', 'v20 ③ 4조 전환일 표시');
+  has(E('modalBody'), '2027-01-05 (주야비휴)', 'v20 ③ 전환일 값');
+  has(E('modalBody'), '근무표 순환 기준', 'v20 ③ 근무표 순환 기준 포함');
+  has(E('modalBody'), '추가 공휴일', 'v20 ③ 추가 공휴일 포함');
+  has(E('modalBody'), '계급 · 수당 단가표', 'v20 ④ 수당 단가표');
+  has(E('modalBody'), '연차 · 공동근무', 'v20 ④ 연차·공동근무');
+  has(E('modalBody'), '내보내기 · 백업', 'v20 ⑤ 내보내기·백업');
+  has(E('modalBody'), '앱 버전', 'v20 ⑤ 앱 버전');
+  has(E('modalBody'), '버전 v20', 'v20 ⑤ 버전 v20');
+  has(E('modalBody'), '데이터 초기화', 'v20 ⑤ 데이터 초기화');
+  // 그룹 펼침 상태 저장 — openSettingsGroup('look') 후에도 ① 은 그대로, ② 열림
+  App.openSettingsGroup('look');
+  has(E('modalBody'), 'data-group="look" open', 'v20 openSettingsGroup(look) → ② 펼침');
+  // ① 내 정보에서 팀 변경
+  App.setTeamFromSettings(3);
+  ok(S().settings.teams.office === 3 && E('toolbarMeta')._html.indexOf('3팀') >= 0, 'v20 setTeamFromSettings(3) → 3팀');
+  has(E('toast'), '3팀으로 설정했습니다', 'v20 팀 변경 토스트');
+  App.setTeamFromSettings(9);
+  ok(S().settings.teams.office === 3, 'v20 없는 팀 번호는 무시');
+  App.setTeamFromSettings(1);
+  ok(S().settings.teams.office === 1 && E('toolbarMeta')._html.indexOf('1팀') >= 0, 'v20 1팀 복귀');
+  // ③ 교대 유형 변경
+  App.setModeFromSettings('desk');
+  ok(S().settings.mode === 'desk', 'v20 setModeFromSettings(desk) → 내근');
+  has(E('quickStrip'), '이번 달 예정 지급액', 'v20 내근 모드 quick strip 라벨');
+  has(E('quickStrip'), '내근 모드', 'v20 내근 모드 남은 연가 자리 안내');
+  has(E('toolbarMeta'), '내근 · 내근 · 소방교', 'v20 내근 모드 툴바 메타');
+  App.setModeFromSettings('office');
+  ok(S().settings.mode === 'office' && E('toolbarMeta')._html.indexOf('4조') >= 0, 'v20 setModeFromSettings(office) → 4조');
+  App.setModeFromSettings('nope');
+  ok(S().settings.mode === 'office', 'v20 잘못된 교대 유형 무시');
+  // ① 계급 즉시 변경 (단가표 없이도)
+  E('setRank').value = '소방위'; App.setRank('소방위');
+  ok(S().settings.rank === '소방위' && E('toolbarMeta')._html.indexOf('소방위') >= 0, 'v20 설정에서 계급 변경 → 툴바·저장 반영');
+  E('setRank').value = '소방교'; App.setRank('소방교');
+  E('modalClose')._listeners.click[0]();
+  // 19-8) 첫 사용 안내 — 내 정보 확인 / 닫기
+  App.openSettingsGroup('info');
+  ok(E('modal').open === true && /data-group="info" open/.test(txt(E('modalBody'))), 'v20 openSettingsGroup(info) → 설정 ① 내 정보 열림');
+  E('modalClose')._listeners.click[0]();
+  App.dismissOnboard();
+  ok(E('onboardBanner').hidden === true && window.__store['pay119.onboard'] === 'done', 'v20 안내 배너 닫기 → 숨김·저장');
+  App.dismissOnboard();
+  ok(E('onboardBanner').hidden === true, 'v20 닫은 뒤 다시 그려도 안내 배너 숨김');
+  // 19-9) 두 단계 확인 대화상자 — close 이벤트가 다음 대화상자를 닫지 않도록 closing 표시
 
   console.log('\n================================================');
   console.log('UI 통과 ' + passed + '건' + (failed ? ', 실패 ' + failed + '건' : ''));
