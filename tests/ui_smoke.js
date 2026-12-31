@@ -309,7 +309,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v15', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v16', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -1034,6 +1034,56 @@
   has(E('summarySection'), '<dt class="strong">총 공제(기준)시간</dt><dd class="strong">11520분</dd>', '3조 1팀 총 공제(기준)시간 11520분((20+4일) × 480분)');
   has(E('summarySection'), '<dt class="total">초과근무 인정</dt><dd class="total">53시간 (3180분)</dd>', '3조 1팀 초과근무 인정 53시간 유지');
   has(E('summarySection'), '<dt class="">야간 인정</dt><dd class="">80시간 (10일 × 8h)</dd>', '3조 1팀 야간 인정 80시간 유지');
+  // 화면 복귀 — 4조 1팀 2027년 1월
+  switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
+
+  console.log('\n■ UI 16. v16 — 계산 기준·안내 접힘 아코디언 (<details class="calc-help">)');
+  // 4조 1팀 2027년 1월 (교대 모드)
+  var sumV16 = E('summarySection')._html;
+  var leaveV16 = E('leaveSection')._html;
+  has(E('summarySection'), '<details class="calc-help"><summary>계산 기준 · 안내 보기</summary><div class="calc-help-body">', '교대 모드 요약에 계산 기준·안내 아코디언');
+  hasNot(E('summarySection'), '<details class="calc-help" open', '계산 기준 아코디언은 기본 접힘(open 속성 없음)');
+  hasNot(E('summarySection'), '<details open', '요약 화면에 펼쳐진 details 없음');
+  ok(sumV16.split('<details class="calc-help">').length - 1 === 1, '교대 모드 요약 아코디언은 1개');
+  var dStart = sumV16.indexOf('<details class="calc-help">');
+  var dEnd = sumV16.indexOf('</details>', dStart);
+  ok(dStart > sumV16.indexOf('시간 계산 (분)') && dStart > sumV16.indexOf('야간 인정'), '아코디언은 시간 계산 (분) 목록 아래에 위치');
+  ok(dEnd > dStart && sumV16.slice(dEnd) === '</details>', '아코디언이 요약 섹션 끝에서 닫힘');
+  var dBody = sumV16.slice(dStart, dEnd);
+  has(dBody, '기본근무시간 (기준) = 기본근무일수 20일 × 480분(1일 8시간)', '아코디언 안에 시간 계산 설명 줄 보존');
+  has(dBody, '총 공제(기준)시간 = (기본근무 20일 + 휴일근무 3일 − 연가 등 0일) × 480분 − 지참·외출·조퇴 등 환산분 0분', '아코디언 안에 총 공제 설명 줄 보존');
+  has(dBody, '단가 · 시간외 ', '아코디언 안에 단가 줄 보존(시간외)');
+  has(dBody, '/h · 야간 ', '아코디언 안에 단가 줄 보존(야간)');
+  has(dBody, '/일 (2027년 소방교)', '아코디언 안에 단가 줄 보존(휴일·연도·계급)');
+  has(dBody, '휴일근무: 휴일 09:00~18:00을 1분도 빠짐없이 근무해야 1일 인정', '아코디언 안에 휴일근무 안내 보존');
+  has(dBody, '야간수당: 야간·당직 중 22:00~06:00을 1분도 빠짐없이 근무해야 8시간 인정', '아코디언 안에 야간수당 안내 보존');
+  has(dBody, '실제 급여명세서와는 기관별 지침·소수점·절사 차이로 약간 다를 수 있습니다. 참고용으로만 사용하세요.', '아코디언 안에 참고용 안내 보존');
+  hasNot(dBody, 'open', '아코디언 본문에 open 속성 없음');
+  // 연가 차감 기준 아코디언
+  has(E('leaveSection'), '<details class="calc-help"><summary>연가 차감 기준 보기</summary><div class="calc-help-body">', '연차 현황에 연가 차감 기준 아코디언');
+  hasNot(E('leaveSection'), '<details class="calc-help" open', '연가 차감 기준 아코디언 기본 접힘(open 속성 없음)');
+  var lStart = leaveV16.indexOf('<details class="calc-help">');
+  ok(lStart > leaveV16.indexOf('progress'), '연가 아코디언은 연차 부여/사용/잔여 아래에 위치');
+  ok(leaveV16.slice(lStart).indexOf('</details>') > 0 && leaveV16.slice(leaveV16.indexOf('</details>', lStart) + 10) === '', '연가 아코디언이 연차 섹션 끝에서 닫힘');
+  var lBody = leaveV16.slice(lStart, leaveV16.indexOf('</details>', lStart));
+  has(lBody, '부여일수는 ⚙ 설정에서 바꿀 수 있어요. 전일 연가는 주간·야간 1일(당직 2일), 반일은 0.5일(당직 1일), 시간 단위는 환산시간 ÷ 8시간으로 차감됩니다.', '연가 아코디언 안에 차감 기준 문구 보존');
+  // 3조 모드 — 같은 계산 기준 아코디언
+  switchTab('center'); App.setTeam(1); App.jumpMonth(2027, 1);
+  has(E('summarySection'), '<details class="calc-help"><summary>계산 기준 · 안내 보기</summary>', '3조 모드도 같은 계산 기준 아코디언');
+  hasNot(E('summarySection'), '<details class="calc-help" open', '3조 모드 아코디언도 기본 접힘');
+  has(E('summarySection'), '야간수당: 야간·당직 중 22:00~06:00을 1분도 빠짐없이 근무해야 8시간 인정', '3조 모드도 면책 안내 보존');
+  // 내근 모드 — 지급시간·초과근무 공식·참고 안내를 같은 아코디언으로
+  switchTab('desk');
+  has(E('summarySection'), '<details class="calc-help"><summary>계산 기준 · 안내 보기</summary><div class="calc-help-body">', '내근 모드도 계산 기준·안내 아코디언');
+  hasNot(E('summarySection'), '<details class="calc-help" open', '내근 모드 아코디언 기본 접힘(open 속성 없음)');
+  var sumDeskV16 = E('summarySection')._html;
+  var ddStart = sumDeskV16.indexOf('<details class="calc-help">');
+  var ddBody = sumDeskV16.slice(ddStart, sumDeskV16.indexOf('</details>', ddStart));
+  has(ddBody, '지급시간 = 정액 10시간 + MIN(45시간, FLOOR(월 초과근무 분 ÷ 60))', '내근 아코디언 안에 지급시간 공식 보존');
+  has(ddBody, '초과근무 = MAX(0, MIN(퇴근, 09:00) − 출근) + MAX(0, 퇴근 − MAX(출근, 18:00)) − 공제분', '내근 아코디언 안에 초과근무 공식 보존');
+  has(ddBody, '실제 급여명세서와는 기관별 지침·반올림·절사 차이로 약간 다를 수 있습니다. 참고용으로만 사용하세요.', '내근 아코디언 안에 참고용 안내 보존');
+  ok(sumDeskV16.indexOf('<details class="calc-help">') > sumDeskV16.indexOf('시간당 단가 (시간외)'), '내근 아코디언은 요약 값 아래에 위치');
+  ok(E('leaveSection').hidden === true, '내근 모드에서는 연차 섹션 숨김(연가 아코디언 없음)');
   // 화면 복귀 — 4조 1팀 2027년 1월
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
 

@@ -424,7 +424,9 @@
         kvRow('지급시간', d.paidHours + '시간', 'strong') +
         kvRow('시간당 단가 (시간외)', won(d.hourlyRate)) +
         '</dl>';
-      html += '<p class="disclaimer">지급시간 = 정액 10시간 + MIN(45시간, FLOOR(월 초과근무 분 ÷ 60))<br>초과근무 = MAX(0, MIN(퇴근, 09:00) − 출근) + MAX(0, 퇴근 − MAX(출근, 18:00)) − 공제분<br>실제 급여명세서와는 기관별 지침·반올림·절사 차이로 약간 다를 수 있습니다. 참고용으로만 사용하세요.</p>';
+      html += '<details class="calc-help"><summary>계산 기준 · 안내 보기</summary><div class="calc-help-body">' +
+        '<p class="disclaimer">지급시간 = 정액 10시간 + MIN(45시간, FLOOR(월 초과근무 분 ÷ 60))<br>초과근무 = MAX(0, MIN(퇴근, 09:00) − 출근) + MAX(0, 퇴근 − MAX(출근, 18:00)) − 공제분<br>실제 급여명세서와는 기관별 지침·반올림·절사 차이로 약간 다를 수 있습니다. 참고용으로만 사용하세요.</p>' +
+        '</div></details>';
       el.innerHTML = html;
       return;
     }
@@ -469,9 +471,11 @@
       kvRow('초과근무 인정', res.overtimeMin < 0 ? ('0시간 (기준 대비 ' + deficitMin + '분 부족)') : (res.overtimeHours + '시간 (' + res.overtimeMin + '분)'), 'total') +
       kvRow('야간 인정', res.nightHours + '시간 (' + res.nightDays + '일 × 8h)') +
       '</dl>';
-    html += '<p class="rate-line">기본근무시간 (기준) = 기본근무일수 ' + res.basicWorkDays + '일 × 480분(1일 8시간) · 총 공제(기준)시간 = (기본근무 ' + res.basicWorkDays + '일 + 휴일근무 ' + res.holidayWorkDays + '일 − 연가 등 ' + fmtDays(res.leaveDays) + '일) × 480분 − 지참·외출·조퇴 등 환산분 ' + res.partialCreditMin + '분</p>';
-    html += '<p class="rate-line">단가 · 시간외 ' + won(res.rate.overtime) + '/h · 야간 ' + won(res.rate.night) + '/h · 휴일 ' + won(res.rate.holiday) + '/일 (' + res.rateYear + '년 ' + esc(s.rank) + ')</p>';
-    html += '<p class="disclaimer">휴일근무: 휴일 09:00~18:00을 1분도 빠짐없이 근무해야 1일 인정(480분을 공제시간에 더해 초과근무와 이중 산정 방지). 1분이라도 빠지면 0일, 실제 근무분은 초과근무로 인정.<br>야간수당: 야간·당직 중 22:00~06:00을 1분도 빠짐없이 근무해야 8시간 인정.<br>실제 급여명세서와는 기관별 지침·소수점·절사 차이로 약간 다를 수 있습니다. 참고용으로만 사용하세요.</p>';
+    html += '<details class="calc-help"><summary>계산 기준 · 안내 보기</summary><div class="calc-help-body">' +
+      '<p class="rate-line">기본근무시간 (기준) = 기본근무일수 ' + res.basicWorkDays + '일 × 480분(1일 8시간) · 총 공제(기준)시간 = (기본근무 ' + res.basicWorkDays + '일 + 휴일근무 ' + res.holidayWorkDays + '일 − 연가 등 ' + fmtDays(res.leaveDays) + '일) × 480분 − 지참·외출·조퇴 등 환산분 ' + res.partialCreditMin + '분</p>' +
+      '<p class="rate-line">단가 · 시간외 ' + won(res.rate.overtime) + '/h · 야간 ' + won(res.rate.night) + '/h · 휴일 ' + won(res.rate.holiday) + '/일 (' + res.rateYear + '년 ' + esc(s.rank) + ')</p>' +
+      '<p class="disclaimer">휴일근무: 휴일 09:00~18:00을 1분도 빠짐없이 근무해야 1일 인정(480분을 공제시간에 더해 초과근무와 이중 산정 방지). 1분이라도 빠지면 0일, 실제 근무분은 초과근무로 인정.<br>야간수당: 야간·당직 중 22:00~06:00을 1분도 빠짐없이 근무해야 8시간 인정.<br>실제 급여명세서와는 기관별 지침·소수점·절사 차이로 약간 다를 수 있습니다. 참고용으로만 사용하세요.</p>' +
+      '</div></details>';
     el.innerHTML = html;
   }
 
@@ -494,7 +498,9 @@
       '<div class="leave-box"><div class="n">' + fmtDays(sum.used) + '일</div><div class="t">사용</div></div>' +
       '<div class="leave-box"><div class="n">' + fmtDays(sum.remaining) + '일</div><div class="t">잔여</div></div>' +
       '</div><div class="progress"><i style="width:' + pct + '%"></i></div>' +
-      '<p class="rate-line">부여일수는 ⚙ 설정에서 바꿀 수 있어요. 전일 연가는 주간·야간 1일(당직 2일), 반일은 0.5일(당직 1일), 시간 단위는 환산시간 ÷ 8시간으로 차감됩니다.</p>';
+      '<details class="calc-help"><summary>연가 차감 기준 보기</summary><div class="calc-help-body">' +
+      '<p class="rate-line">부여일수는 ⚙ 설정에서 바꿀 수 있어요. 전일 연가는 주간·야간 1일(당직 2일), 반일은 0.5일(당직 1일), 시간 단위는 환산시간 ÷ 8시간으로 차감됩니다.</p>' +
+      '</div></details>';
   }
 
   /* ------------------------------------------------------------------ *
@@ -1623,7 +1629,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v15';
+  var APP_VERSION = 'v16';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;
