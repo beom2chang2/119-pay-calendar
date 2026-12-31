@@ -30,6 +30,12 @@
 
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* 테마별 그라데이션 (설정 → 화면 테마에서 바뀝니다) */
+  --header-from: #1e3a8a;
+  --header-to: #172c6b;
+  --hero-from: var(--accent);
+  --hero-to: #0f2a7a;
   color-scheme: light dark;
 }
 
@@ -48,6 +54,102 @@
     --danger-soft: rgba(248, 113, 113, .14);
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 22px rgba(0, 0, 0, .35);
   }
+}
+
+/* ==================================================================
+   화면 테마 — 설정 → 화면 테마에서 고르는 4가지 (data-theme)
+   기본값 clean. 각 테마는 라이트/다크를 모두 갖습니다.
+   ================================================================== */
+
+/* 1) 클린 산뜻형 (기본) */
+:root[data-theme="clean"] {
+  --bg: #F4F6FA; --surface: #FFFFFF; --surface-2: #FFFFFF; --surface-3: #F1F5F9;
+  --border: #E5E8EB; --text: #191F28; --muted: #6B7684; --accent: #3182F6;
+  --accent-ink: #FFFFFF; --danger: #DC2626; --danger-soft: rgba(220, 38, 38, .1);
+  --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 6px 18px rgba(15, 23, 42, .05);
+  --header-from: #2F6FE4; --header-to: #1B47A8;
+  --hero-from: #3182F6; --hero-to: #0F3FA8;
+}
+
+/* 2) 119 레드 포인트형 */
+:root[data-theme="fire"] {
+  --bg: #F8F6F4; --surface: #FFFFFF; --surface-2: #FFFFFF; --surface-3: #F5F2EF;
+  --border: #EAE4DF; --text: #1C1917; --muted: #78716C; --accent: #E11D48;
+  --accent-ink: #FFFFFF; --danger: #DC2626; --danger-soft: rgba(220, 38, 38, .1);
+  --shadow: 0 1px 2px rgba(28, 25, 23, .05), 0 6px 18px rgba(28, 25, 23, .05);
+  --header-from: #C2183C; --header-to: #7A1029;
+  --hero-from: #E11D48; --hero-to: #7F1029;
+}
+
+/* 3) 파스텔 소프트형 */
+:root[data-theme="pastel"] {
+  --bg: #FBF8F3; --surface: #FFFFFF; --surface-2: #FFFFFF; --surface-3: #F6F1E9;
+  --border: #EDE6DC; --text: #2D2A26; --muted: #8A8175; --accent: #4F7CAC;
+  --accent-ink: #FFFFFF; --danger: #B4442F; --danger-soft: rgba(180, 68, 47, .1);
+  --shadow: 0 1px 2px rgba(45, 42, 38, .05), 0 6px 18px rgba(45, 42, 38, .05);
+  --header-from: #5B85B5; --header-to: #3C5C82;
+  --hero-from: #4F7CAC; --hero-to: #2E4F73;
+}
+
+/* 4) 밝게 다듬은 기존형 */
+:root[data-theme="classic"] {
+  --bg: #F5F7FB; --surface: #FFFFFF; --surface-2: #FFFFFF; --surface-3: #EFF3F8;
+  --border: #E2E8F0; --text: #0F172A; --muted: #64748B; --accent: #2563EB;
+  --accent-ink: #FFFFFF; --danger: #DC2626; --danger-soft: rgba(220, 38, 38, .1);
+  --shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 6px 18px rgba(15, 23, 42, .06);
+  --header-from: #1E3A8A; --header-to: #172C6B;
+  --hero-from: #2563EB; --hero-to: #0F2A7A;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="clean"] {
+    --bg: #0E131B; --surface: #171F2C; --surface-2: #1D2737; --surface-3: #253247;
+    --border: #2C3B54; --text: #F1F5F9; --muted: #94A3B8; --accent: #4C96FF;
+    --accent-ink: #08121F; --danger: #FB7185; --danger-soft: rgba(251, 113, 133, .16);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .45), 0 8px 22px rgba(0, 0, 0, .4);
+    --header-from: #1B3A66; --header-to: #101E33;
+    --hero-from: #1F5FCC; --hero-to: #0A1930;
+  }
+  :root[data-theme="fire"] {
+    --bg: #141110; --surface: #1E1A18; --surface-2: #26211F; --surface-3: #302A27;
+    --border: #3D3532; --text: #FAF7F5; --muted: #A8A29E; --accent: #FB7185;
+    --accent-ink: #2A0A12; --danger: #FDA4AF; --danger-soft: rgba(253, 164, 175, .16);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 22px rgba(0, 0, 0, .45);
+    --header-from: #5C1020; --header-to: #360A13;
+    --hero-from: #9F1239; --hero-to: #2A0710;
+  }
+  :root[data-theme="pastel"] {
+    --bg: #151412; --surface: #1F1D1A; --surface-2: #262420; --surface-3: #302D28;
+    --border: #3D3933; --text: #F5F1EB; --muted: #A8A095; --accent: #7AA7D9;
+    --accent-ink: #14181C; --danger: #E8927F; --danger-soft: rgba(232, 146, 127, .16);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .45), 0 8px 22px rgba(0, 0, 0, .4);
+    --header-from: #2E4460; --header-to: #1B2937;
+    --hero-from: #3E6390; --hero-to: #121B24;
+  }
+  :root[data-theme="classic"] {
+    --bg: #0D1422; --surface: #162033; --surface-2: #1C2940; --surface-3: #243451;
+    --border: #2E4266; --text: #EFF4FB; --muted: #9DB0CC; --accent: #60A5FA;
+    --accent-ink: #0B1220; --danger: #F87171; --danger-soft: rgba(248, 113, 113, .14);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 22px rgba(0, 0, 0, .35);
+    --header-from: #16275A; --header-to: #0E1936;
+    --hero-from: #1D4ED8; --hero-to: #0B1424;
+  }
+}
+
+/* 파스텔 테마: 배지는 파스텔 배경 + 진한 글자 (라이트/다크 모두 또렷하게) */
+:root[data-theme="pastel"] .badge.shift-주 { background: #DBEAFE; color: #1D4ED8; }
+:root[data-theme="pastel"] .badge.shift-야 { background: #EDE9FE; color: #6D28D9; }
+:root[data-theme="pastel"] .badge.shift-당 { background: #FFEDD5; color: #C2410C; }
+:root[data-theme="pastel"] .badge.shift-비,
+:root[data-theme="pastel"] .badge.shift-휴,
+:root[data-theme="pastel"] .badge.shift-미 { background: #E7E5E4; color: #44403C; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="pastel"] .badge.shift-주 { background: #1E3A8A; color: #DBEAFE; }
+  :root[data-theme="pastel"] .badge.shift-야 { background: #4C1D95; color: #EDE9FE; }
+  :root[data-theme="pastel"] .badge.shift-당 { background: #7C2D12; color: #FFEDD5; }
+  :root[data-theme="pastel"] .badge.shift-비,
+  :root[data-theme="pastel"] .badge.shift-휴,
+  :root[data-theme="pastel"] .badge.shift-미 { background: #3A3733; color: #E7E5E4; }
 }
 
 * { box-sizing: border-box; }
@@ -88,7 +190,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   position: sticky; top: 0; z-index: 20;
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: calc(10px + var(--safe-top)) 14px 10px;
-  background: linear-gradient(180deg, #1e3a8a 0%, #172c6b 100%);
+  background: linear-gradient(180deg, var(--header-from) 0%, var(--header-to) 100%);
   color: #fff; box-shadow: 0 2px 10px rgba(15, 23, 42, .25);
 }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -199,7 +301,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 .sec-title h2 { font-size: 15.5px; font-weight: 800; }
 .sec-title small { color: var(--muted); font-size: 12px; font-weight: 600; }
 .hero {
-  background: linear-gradient(135deg, var(--accent) 0%, #0f2a7a 100%);
+  background: linear-gradient(135deg, var(--hero-from) 0%, var(--hero-to) 100%);
   color: #fff; border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
 }
 .hero .label { font-size: 12px; opacity: .85; font-weight: 600; }
@@ -380,6 +482,20 @@ form.stack { display: grid; gap: 10px; }
 .extras-list .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 5px 10px; min-height: 30px; }
 .version-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .version-line { font-size: 12.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- 설정: 화면 테마 고르기 (2×2) ---------- */
+.theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.theme-card {
+  position: relative; display: grid; gap: 6px; justify-items: start; text-align: left;
+  border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+  border-radius: 12px; padding: 10px 11px; min-height: 64px; font-size: 13px; font-weight: 700;
+}
+.theme-card:active { transform: translateY(1px); }
+.theme-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.theme-card .theme-name { font-size: 12.5px; font-weight: 800; line-height: 1.25; }
+.theme-card .theme-dots { display: flex; gap: 4px; }
+.theme-card .theme-dots i { width: 14px; height: 14px; border-radius: 50%; display: block; box-shadow: 0 0 0 1px rgba(0, 0, 0, .06) inset; }
+.theme-card .theme-check { position: absolute; top: 8px; right: 9px; font-size: 12px; font-weight: 900; color: var(--accent); }
 
 /* 아주 좁은 화면: 상황실 4팀 선택을 2줄로 */
 @media (max-width: 360px) {

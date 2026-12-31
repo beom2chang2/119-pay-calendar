@@ -10,6 +10,32 @@
   var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
   var PRESET_EVENT_COLORS = ['#2563eb', '#7c3aed', '#ea580c', '#16a34a', '#0d9488', '#dc2626', '#db2777', '#ca8a04', '#64748b', '#0f172a'];
   var COLOR_KEYS = [['day', '주간'], ['night', '야간'], ['duty', '당직'], ['leave', '복무·휴가'], ['standby', '대기·추가']];
+  /* 화면 테마 4가지 — 기본값 clean. 각 테마에 어울리는 근무 색상 세트를 함께 갖고 있습니다. */
+  var THEMES = ['clean', 'fire', 'pastel', 'classic'];
+  var DEFAULT_THEME = 'clean';
+  var THEME_INFO = {
+    clean: {
+      name: '클린 산뜻형',
+      dots: ['#3182F6', '#2B8CEE', '#6366F1', '#F97316'],
+      colors: { day: '#2B8CEE', night: '#6366F1', duty: '#F97316', leave: '#16A34A', standby: '#0D9488' }
+    },
+    fire: {
+      name: '119 레드 포인트형',
+      dots: ['#E11D48', '#F59E0B', '#4F46E5', '#EF4444'],
+      colors: { day: '#F59E0B', night: '#4F46E5', duty: '#EF4444', leave: '#059669', standby: '#0891B2' }
+    },
+    pastel: {
+      name: '파스텔 소프트형',
+      dots: ['#4F7CAC', '#1D4ED8', '#6D28D9', '#C2410C'],
+      colors: { day: '#1D4ED8', night: '#6D28D9', duty: '#C2410C', leave: '#15803D', standby: '#0F766E' }
+    },
+    classic: {
+      name: '밝게 다듬은 기존형',
+      dots: ['#2563EB', '#7C3AED', '#EA580C', '#16A34A'],
+      colors: { day: '#2563EB', night: '#7C3AED', duty: '#EA580C', leave: '#16A34A', standby: '#0D9488' }
+    }
+  };
+  function themeName(k) { return (THEME_INFO[k] || THEME_INFO[DEFAULT_THEME]).name; }
   var SCOPE_LABELS = { '전일': '전일', '반일|오전': '반일(오전)', '반일|오후': '반일(오후)', '시간': '시간' };
   var DEFAULT_RANK = '소방교';
 
@@ -23,6 +49,7 @@
         team: 1,
         teams: { office: 1, center: 1 },
         rank: DEFAULT_RANK,
+        theme: DEFAULT_THEME,
         rateYear: 2027,
         rates: JSON.parse(JSON.stringify(C.DEFAULT_RATES)),
         colors: Object.assign({}, C.DEFAULT_COLORS),
@@ -47,6 +74,8 @@
       s.settings = Object.assign(d.settings, s.settings || {});
       // 저장된 계급이 목록에 없는 값이면 기본 계급으로 되돌립니다. 새 사용자(저장값 없음)만 기본 계급입니다.
       if (C.RANKS.indexOf(s.settings.rank) < 0) s.settings.rank = DEFAULT_RANK;
+      // 저장된 테마가 없거나 목록에 없는 값이면 기본 테마(clean)로 보정합니다.
+      if (THEMES.indexOf(s.settings.theme) < 0) s.settings.theme = DEFAULT_THEME;
       s.settings.teams = Object.assign({ office: 1, center: 1 }, s.settings.teams || {});
       s.settings.rates = s.settings.rates && typeof s.settings.rates === 'object' ? s.settings.rates : d.settings.rates;
       ['2026', '2027'].forEach(function (y) {
@@ -154,6 +183,13 @@
       (!d.jointOverride || d.jointOverride === 'auto') && !d.desk && !d.memo;
     if (empty) delete state.data[date];
   }
+  /* 화면 테마 적용 — <html data-theme="clean|fire|pastel|classic"> */
+  function applyTheme() {
+    var t = state.settings.theme;
+    if (THEMES.indexOf(t) < 0) t = DEFAULT_THEME;
+    try { document.documentElement.setAttribute('data-theme', t); } catch (e) { }
+  }
+
   function applyColors() {
     var root = document.documentElement, c = state.settings.colors;
     COLOR_KEYS.forEach(function (kv) {
@@ -440,6 +476,7 @@
   }
 
   function render() {
+    applyTheme();
     applyColors();
     renderTabs(); renderTeamChips(); renderMonthLabel(); renderCounterpart();
     renderCalendar(); renderSummary(); renderLeave(); renderEvents();
@@ -1026,6 +1063,19 @@
     var table = s.rates[ry] || {};
     var html = '';
 
+    // 0) 화면 테마 (2×2) — 맨 위에서 한 번에 바꿀 수 있게
+    html += '<div class="settings-block"><h3>화면 테마</h3>' +
+      '<div class="theme-grid">' +
+      THEMES.map(function (k) {
+        var on = s.theme === k;
+        return '<button type="button" class="theme-card' + (on ? ' on' : '') + '" data-theme-key="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '" onclick="App.setTheme(\'' + k + '\')">' +
+          '<span class="theme-name">' + esc(THEME_INFO[k].name) + '</span>' +
+          '<span class="theme-dots">' + THEME_INFO[k].dots.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</span>' +
+          '<span class="theme-check" aria-hidden="true">' + (on ? '✓' : '') + '</span></button>';
+      }).join('') +
+      '</div>' +
+      '<p class="hint">지금 테마: <b>' + esc(themeName(s.theme)) + '</b> · 테마 변경 시 근무 색상(주간·야간·당직·복무·대기)도 함께 바뀝니다. 근무 색만 따로 고르려면 아래 ‘근무 색상 · 연차 · 공동근무’에서 바꿀 수 있어요.</p></div>';
+
     // 1) 계급·단가표
     html += '<form class="settings-block" onsubmit="App.savePaySettings(event)">' +
       '<h3>계급 · 수당 단가표</h3>' +
@@ -1138,6 +1188,19 @@
 
   function openSettings() { renderSettings(); openModal('설정'); }
 
+  // 테마 고르기 — 화면 색과 어울리는 근무 색상까지 한 번에 바꿉니다.
+  function setTheme(name) {
+    if (THEMES.indexOf(name) < 0) return;
+    var s = state.settings;
+    s.theme = name;
+    s.colors = Object.assign({}, C.DEFAULT_COLORS, THEME_INFO[name].colors);
+    save();
+    applyTheme();
+    render();
+    renderSettings();
+    toast(themeName(name) + ' 테마로 바꿨습니다');
+  }
+
   function savePaySettings(evt) {
     evt.preventDefault();
     var s = state.settings;
@@ -1212,8 +1275,10 @@
   }
 
   function resetColors() {
-    state.settings.colors = Object.assign({}, C.DEFAULT_COLORS);
-    save(); render(); renderSettings(); toast('색상을 기본값으로 되돌렸습니다');
+    var t = state.settings.theme;
+    var info = THEME_INFO[t] || THEME_INFO[DEFAULT_THEME];
+    state.settings.colors = Object.assign({}, C.DEFAULT_COLORS, info.colors);
+    save(); render(); renderSettings(); toast('근무 색상을 ' + info.name + ' 기본색으로 되돌렸습니다');
   }
 
   // ---- 근무표 순환 기준 저장 · 기본값 복원 ----
@@ -1418,7 +1483,7 @@
     openEventForm: openEventForm, pickEventColor: pickEventColor, syncEventForm: syncEventForm,
     saveEvent: saveEvent, deleteEvent: deleteEvent,
     savePaySettings: savePaySettings, setRank: setRank, changeRateYearView: changeRateYearView, resetRates: resetRates, addRateYear: addRateYear,
-    saveDisplaySettings: saveDisplaySettings, resetColors: resetColors,
+    saveDisplaySettings: saveDisplaySettings, resetColors: resetColors, setTheme: setTheme,
     saveScheduleSettings: saveScheduleSettings, resetSchedules: resetSchedules,
     addExtraHoliday: addExtraHoliday, removeExtraHoliday: removeExtraHoliday,
     exportXlsx: exportXlsx, exportCsvAll: exportCsvAll, exportBackup: exportBackup, pickImport: pickImport, resetAll: resetAll,
@@ -1460,7 +1525,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v8';
+  var APP_VERSION = 'v9';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;

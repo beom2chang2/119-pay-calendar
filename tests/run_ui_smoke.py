@@ -40,8 +40,9 @@ def static_checks():
     sw = read("sw.js")
     html = read("index.html")
     app = read("app.js")
+    css = read("styles.css")
 
-    ok("CACHE_NAME = 'pay119-v8'" in sw, "sw.js 캐시 이름 pay119-v8")
+    ok("CACHE_NAME = 'pay119-v9'" in sw, "sw.js 캐시 이름 pay119-v9")
     ok("cache: 'no-store'" in sw, "sw.js 네트워크 요청 no-store(네트워크 우선)")
     ok("ignoreSearch: true" in sw, "sw.js 캐시 찾을 때 ?v= 쿼리 무시")
     ok("self.skipWaiting()" in sw, "sw.js install에서 skipWaiting")
@@ -50,15 +51,24 @@ def static_checks():
     ok("req.mode === 'navigate'" in sw, "sw.js 페이지 이동 요청 처리")
     ok("self.addEventListener('message'" in sw, "sw.js 페이지 메시지(SKIP_WAITING) 처리")
 
-    ok('href="styles.css?v=8"' in html, "index.html styles.css?v=8")
-    ok('src="calc.js?v=8"' in html, "index.html calc.js?v=8")
-    ok('src="app.js?v=8"' in html, "index.html app.js?v=8")
+    ok('href="styles.css?v=9"' in html, "index.html styles.css?v=9")
+    ok('src="calc.js?v=9"' in html, "index.html calc.js?v=9")
+    ok('src="app.js?v=9"' in html, "index.html app.js?v=9")
 
     ok("updateViaCache: 'none'" in app, "app.js updateViaCache: 'none'")
     ok("'controllerchange'" in app, "app.js controllerchange 자동 새로고침")
     ok("'visibilitychange'" in app, "app.js 화면 복귀 시 업데이트 확인")
-    ok("APP_VERSION = 'v8'" in app, "app.js 버전 v8 표시")
+    ok("APP_VERSION = 'v9'" in app, "app.js 버전 v9 표시")
     ok("swReloading" in app, "app.js 이중 새로고침 방지 플래그(swReloading)")
+
+    # 화면 테마 4종 — CSS에 테마별 정의가 모두 있는지
+    for name in ("clean", "fire", "pastel", "classic"):
+        sel = ':root[data-theme="%s"]' % name
+        ok(sel in css, "styles.css %s 테마 정의" % name)
+        ok(css.count(sel) >= 2, "styles.css %s 테마 라이트+다크 정의" % name)
+    ok("THEMES = ['clean', 'fire', 'pastel', 'classic']" in app, "app.js 테마 4종 목록")
+    ok("DEFAULT_THEME = 'clean'" in app, "app.js 기본 테마 clean")
+    ok('document.documentElement.setAttribute(\'data-theme\'' in app, "app.js data-theme 적용")
 
     print("\n■ 정적 점검(서비스 워커·버전 표기)")
     if failures:
