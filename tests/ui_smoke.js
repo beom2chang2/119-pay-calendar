@@ -309,7 +309,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v16', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v17', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -1086,6 +1086,67 @@
   ok(E('leaveSection').hidden === true, '내근 모드에서는 연차 섹션 숨김(연가 아코디언 없음)');
   // 화면 복귀 — 4조 1팀 2027년 1월
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
+
+  console.log('\n■ UI 17. v17 — 주간·야간 색 구분 강화(8종 테마) · 예전 야간 기본색 이동');
+  function themeCardV17(k) {
+    var html = txt(E('modalBody'));
+    var i = html.indexOf('data-theme-key="' + k + '"');
+    if (i < 0) return '';
+    return html.slice(html.lastIndexOf('<button', i), html.indexOf('</button>', i));
+  }
+  var v17Themes = [
+    ['clean', '#3B82F6', '#334155'],
+    ['fire', '#F59E0B', '#312E81'],
+    ['pastel', '#4A90E2', '#475569'],
+    ['coral', '#4A90E2', '#475569'],
+    ['peach', '#4A90E2', '#475569'],
+    ['mint', '#3B9BE8', '#475569'],
+    ['lavender', '#4A90E2', '#475569'],
+    ['classic', '#2563EB', '#334155']
+  ];
+  E('btnSettings')._listeners.click[0]();
+  v17Themes.forEach(function (t) {
+    var k = t[0], day = t[1], night = t[2];
+    App.setTheme(k);
+    ok(document.documentElement.getAttribute('data-theme') === k, 'v17 ' + k + ' 테마 적용');
+    ok(S().settings.colors.day === day && S().settings.colors.night === night, 'v17 ' + k + ' 주간 ' + day + ' / 야간 ' + night + ' (연보라 아님)');
+    has(themeCardV17(k), '<i style="background:' + day + '"></i><i style="background:' + night + '"></i></span>', 'v17 ' + k + ' 카드 점 3번째=주간·4번째=야간');
+    has(E('legend'), '<i class="sw" style="background:' + day + '"></i>주간', 'v17 ' + k + ' 범례 주간 스와치');
+    has(E('legend'), '<i class="sw" style="background:' + night + '"></i>야간', 'v17 ' + k + ' 범례 야간 스와치');
+  });
+  App.setTheme('clean');
+  has(E('modalBody'), '카드의 점 세 번째·네 번째가 그 테마의 주간·야간 색이에요.', 'v17 테마 카드 점 안내 문구');
+  ok(window.ShiftCalc.DEFAULT_COLORS.night === '#334155' && window.ShiftCalc.DEFAULT_COLORS.day === '#2563eb', 'v17 calc.js DEFAULT_COLORS 야간 #334155');
+  // 예전 저장값(연보라·인디고 야간 기본색) → 현재 테마의 새 야간 색으로 자동 이동
+  var v17Legacy = [
+    ['clean', '#7C6FF6', '#334155'],
+    ['fire', '#6366F1', '#312E81'],
+    ['pastel', '#7C6FF6', '#475569'],
+    ['coral', '#8B6FE8', '#475569'],
+    ['peach', '#8B6FE8', '#475569'],
+    ['mint', '#7C6FF6', '#475569'],
+    ['lavender', '#8A74E8', '#475569'],
+    ['classic', '#7C3AED', '#334155']
+  ];
+  v17Legacy.forEach(function (row) {
+    var st = JSON.parse(JSON.stringify(S()));
+    st.settings.theme = row[0];
+    st.settings.colors = { day: '#4A90E2', night: row[1], duty: '#F5A64C', leave: '#22B573', standby: '#14B8A6' };
+    E('importFile')._listeners.change[0]({ target: { files: [{ _state: st }] } });
+    answerAsk(true);
+    ok(S().settings.theme === row[0] && S().settings.colors.night === row[2], 'v17 예전 야간 기본색 ' + row[1] + ' (' + row[0] + ') → ' + row[2] + ' 자동 이동');
+  });
+  // 사용자가 직접 고른 야간 색은 그대로 유지
+  var stCustomNight = JSON.parse(JSON.stringify(S()));
+  stCustomNight.settings.theme = 'clean';
+  stCustomNight.settings.colors = { day: '#3B82F6', night: '#1E40AF', duty: '#FB8A3C', leave: '#22B573', standby: '#14B8A6' };
+  E('importFile')._listeners.change[0]({ target: { files: [{ _state: stCustomNight }] } });
+  answerAsk(true);
+  ok(S().settings.colors.night === '#1E40AF', 'v17 사용자가 직접 고른 야간 색(#1E40AF)은 유지');
+  App.setTheme('clean');
+  ok(S().settings.colors.night === '#334155' && S().settings.colors.day === '#3B82F6', 'v17 clean 테마 복귀 — 주간 #3B82F6 / 야간 #334155');
+  E('modalClose')._listeners.click[0]();
+  App.jumpMonth(2027, 1);
 
   console.log('\n================================================');
   console.log('UI 통과 ' + passed + '건' + (failed ? ', 실패 ' + failed + '건' : ''));

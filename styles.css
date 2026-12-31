@@ -18,7 +18,7 @@
 
   /* 기본 근무 색상 (설정에서 변경 → JS가 덮어씀) */
   --c-day: #2563eb;
-  --c-night: #7c3aed;
+  --c-night: #334155;
   --c-duty: #ea580c;
   --c-leave: #16a34a;
   --c-standby: #0d9488;
@@ -35,7 +35,7 @@
   --ot-deficit-line: #F3D6B4;
   --ot-deficit-ink: #8A4308;
   --c-day-soft: rgba(37, 99, 235, .14);
-  --c-night-soft: rgba(124, 58, 237, .14);
+  --c-night-soft: rgba(51, 65, 85, .14);
   --c-duty-soft: rgba(234, 88, 12, .14);
   --c-leave-soft: rgba(22, 163, 74, .14);
   --c-standby-soft: rgba(13, 148, 136, .14);
@@ -124,10 +124,10 @@
   --hero-from: #5C9CE6; --hero-to: #92C5F8;
   --header-ink: #0F2A4A; --header-line: rgba(15, 42, 74, .3); --header-tint: rgba(255, 255, 255, .38);
   --hero-ink: #0F2A4A; --ink-shadow: none;
-  --b-day-bg: #DBEAFE; --b-day-ink: #1D4ED8;
-  --b-night-bg: #E0E7FF; --b-night-ink: #4338CA;
+  --b-day-bg: #D8F1FF; --b-day-ink: #075985;
+  --b-night-bg: #CBD5E1; --b-night-ink: #0F172A;
   --b-duty-bg: #FFEDD5; --b-duty-ink: #C2410C;
-  --b-off-bg: #E2E8F0; --b-off-ink: #475569;
+  --b-off-bg: #EDF1F6; --b-off-ink: #475569;
 }
 
 /* 4) 파스텔 핑크 — 부드러운 로즈 파스텔 */
@@ -140,8 +140,8 @@
   --hero-from: #E86F9A; --hero-to: #F6A5BF;
   --header-ink: #4A1428; --header-line: rgba(74, 20, 40, .3); --header-tint: rgba(255, 255, 255, .4);
   --hero-ink: #4A1428; --ink-shadow: none;
-  --b-day-bg: #DCEBFF; --b-day-ink: #1E5BB8;
-  --b-night-bg: #E9E2FF; --b-night-ink: #5B3FC4;
+  --b-day-bg: #D8F1FF; --b-day-ink: #075985;
+  --b-night-bg: #CBD5E1; --b-night-ink: #0F172A;
   --b-duty-bg: #FCE0EA; --b-duty-ink: #B02A60;
   --b-off-bg: #EFE4EA; --b-off-ink: #5C4A55;
 }
@@ -156,8 +156,8 @@
   --hero-from: #EE8B5E; --hero-to: #F8B792;
   --header-ink: #4A2410; --header-line: rgba(74, 36, 16, .3); --header-tint: rgba(255, 255, 255, .4);
   --hero-ink: #4A2410; --ink-shadow: none;
-  --b-day-bg: #E0ECFF; --b-day-ink: #2A5FAE;
-  --b-night-bg: #EAE3FF; --b-night-ink: #5A43C2;
+  --b-day-bg: #D8F1FF; --b-day-ink: #075985;
+  --b-night-bg: #CBD5E1; --b-night-ink: #0F172A;
   --b-duty-bg: #FFE7D2; --b-duty-ink: #B24B1E;
   --b-off-bg: #F1E8DF; --b-off-ink: #5C4B3D;
 }
@@ -172,8 +172,8 @@
   --hero-from: #2EB396; --hero-to: #68D8BF;
   --header-ink: #0C3A30; --header-line: rgba(12, 58, 48, .3); --header-tint: rgba(255, 255, 255, .4);
   --hero-ink: #0C3A30; --ink-shadow: none;
-  --b-day-bg: #DCEEFF; --b-day-ink: #1D5FAE;
-  --b-night-bg: #E4E3FF; --b-night-ink: #4F44C2;
+  --b-day-bg: #D8F1FF; --b-day-ink: #075985;
+  --b-night-bg: #CBD5E1; --b-night-ink: #0F172A;
   --b-duty-bg: #FFE9D4; --b-duty-ink: #B0521F;
   --b-off-bg: #DEEFE9; --b-off-ink: #3B5A52;
 }
@@ -188,8 +188,8 @@
   --hero-from: #8A74E8; --hero-to: #B5A5F5;
   --header-ink: #1E1442; --header-line: rgba(30, 20, 66, .3); --header-tint: rgba(255, 255, 255, .4);
   --hero-ink: #1E1442; --ink-shadow: none;
-  --b-day-bg: #E1E9FF; --b-day-ink: #2E54BC;
-  --b-night-bg: #ECE3FF; --b-night-ink: #6A44D4;
+  --b-day-bg: #D8F1FF; --b-day-ink: #075985;
+  --b-night-bg: #CBD5E1; --b-night-ink: #0F172A;
   --b-duty-bg: #FFE7D4; --b-duty-ink: #B8501F;
   --b-off-bg: #EAE6F4; --b-off-ink: #554C6E;
 }
@@ -236,8 +236,8 @@
     --hero-from: #3B7FD0; --hero-to: #2A5C9E;
     --header-ink: #FFFFFF; --header-line: rgba(255, 255, 255, .42); --header-tint: rgba(255, 255, 255, .14);
     --hero-ink: #FFFFFF; --ink-shadow: 0 1px 2px rgba(0, 0, 0, .28);
-    --b-day-bg: #1E3A8A; --b-day-ink: #DBEAFE;
-    --b-night-bg: #312E81; --b-night-ink: #E0E7FF;
+    --b-day-bg: #0C4A6E; --b-day-ink: #E0F2FE;
+    --b-night-bg: #475569; --b-night-ink: #F1F5F9;
     --b-duty-bg: #7C2D12; --b-duty-ink: #FFEDD5;
     --b-off-bg: #334155; --b-off-ink: #E2E8F0;
   }
@@ -250,8 +250,8 @@
     --hero-from: #C7527F; --hero-to: #8A3557;
     --header-ink: #FFFFFF; --header-line: rgba(255, 255, 255, .42); --header-tint: rgba(255, 255, 255, .14);
     --hero-ink: #FFFFFF; --ink-shadow: 0 1px 2px rgba(0, 0, 0, .28);
-    --b-day-bg: #1E3A70; --b-day-ink: #DCEBFF;
-    --b-night-bg: #3A2E73; --b-night-ink: #E9E2FF;
+    --b-day-bg: #0C4A6E; --b-day-ink: #E0F2FE;
+    --b-night-bg: #475569; --b-night-ink: #F1F5F9;
     --b-duty-bg: #6E2545; --b-duty-ink: #FCE0EA;
     --b-off-bg: #3A3038; --b-off-ink: #EFE4EA;
   }
@@ -264,8 +264,8 @@
     --hero-from: #BD6038; --hero-to: #8A4226;
     --header-ink: #FFFFFF; --header-line: rgba(255, 255, 255, .42); --header-tint: rgba(255, 255, 255, .14);
     --hero-ink: #FFFFFF; --ink-shadow: 0 1px 2px rgba(0, 0, 0, .28);
-    --b-day-bg: #1F3B66; --b-day-ink: #E0ECFF;
-    --b-night-bg: #332E6B; --b-night-ink: #EAE3FF;
+    --b-day-bg: #0C4A6E; --b-day-ink: #E0F2FE;
+    --b-night-bg: #475569; --b-night-ink: #F1F5F9;
     --b-duty-bg: #6B3319; --b-duty-ink: #FFE7D2;
     --b-off-bg: #3B322A; --b-off-ink: #F1E8DF;
   }
@@ -278,8 +278,8 @@
     --hero-from: #248573; --hero-to: #1A6151;
     --header-ink: #FFFFFF; --header-line: rgba(255, 255, 255, .42); --header-tint: rgba(255, 255, 255, .14);
     --hero-ink: #FFFFFF; --ink-shadow: 0 1px 2px rgba(0, 0, 0, .28);
-    --b-day-bg: #1C3A60; --b-day-ink: #DCEEFF;
-    --b-night-bg: #2F2C69; --b-night-ink: #E4E3FF;
+    --b-day-bg: #0C4A6E; --b-day-ink: #E0F2FE;
+    --b-night-bg: #475569; --b-night-ink: #F1F5F9;
     --b-duty-bg: #6A3518; --b-duty-ink: #FFE9D4;
     --b-off-bg: #2A3F3A; --b-off-ink: #DEEFE9;
   }
@@ -292,8 +292,8 @@
     --hero-from: #6F5BCB; --hero-to: #4B3C94;
     --header-ink: #FFFFFF; --header-line: rgba(255, 255, 255, .42); --header-tint: rgba(255, 255, 255, .14);
     --hero-ink: #FFFFFF; --ink-shadow: 0 1px 2px rgba(0, 0, 0, .28);
-    --b-day-bg: #233E78; --b-day-ink: #E1E9FF;
-    --b-night-bg: #3D2E78; --b-night-ink: #ECE3FF;
+    --b-day-bg: #0C4A6E; --b-day-ink: #E0F2FE;
+    --b-night-bg: #475569; --b-night-ink: #F1F5F9;
     --b-duty-bg: #6A331C; --b-duty-ink: #FFE7D4;
     --b-off-bg: #37324A; --b-off-ink: #EAE6F4;
   }
@@ -310,7 +310,9 @@
 }
 
 /* 파스텔 테마 5종: 달력 배지는 부드러운 틴트 배경 + 진한 글자
-   (다크 모드는 어두운 틴트 + 밝은 글자 — 각 테마의 --b-*-bg / --b-*-ink 가 정합니다) */
+   (다크 모드는 어두운 틴트 + 밝은 글자 — 각 테마의 --b-*-bg / --b-*-ink 가 정합니다)
+   v17: 주간 = 맑은 하늘빛 틴트(#D8F1FF / #075985), 야간 = 슬레이트 차콜 틴트(#CBD5E1 / #0F172A)
+   다크 모드 주간 = 딥 스카이(#0C4A6E / #E0F2FE), 야간 = 슬레이트(#475569 / #F1F5F9) */
 :root[data-theme="pastel"] .badge.shift-주,
 :root[data-theme="coral"] .badge.shift-주,
 :root[data-theme="peach"] .badge.shift-주,

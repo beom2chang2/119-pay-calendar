@@ -42,9 +42,10 @@ def static_checks():
     html = read("index.html")
     app = read("app.js")
     css = read("styles.css")
+    calc = read("calc.js")
 
-    ok("CACHE_NAME = 'pay119-v16'" in sw, "sw.js 캐시 이름 pay119-v16")
-    ok("pay119-v15" not in sw, "sw.js에 pay119-v15 잔재 없음")
+    ok("CACHE_NAME = 'pay119-v17'" in sw, "sw.js 캐시 이름 pay119-v17")
+    ok("pay119-v16" not in sw, "sw.js에 pay119-v16 잔재 없음")
     ok("cache: 'no-store'" in sw, "sw.js 네트워크 요청 no-store(네트워크 우선)")
     ok("ignoreSearch: true" in sw, "sw.js 캐시 찾을 때 ?v= 쿼리 무시")
     ok("self.skipWaiting()" in sw, "sw.js install에서 skipWaiting")
@@ -53,15 +54,15 @@ def static_checks():
     ok("req.mode === 'navigate'" in sw, "sw.js 페이지 이동 요청 처리")
     ok("self.addEventListener('message'" in sw, "sw.js 페이지 메시지(SKIP_WAITING) 처리")
 
-    ok('href="styles.css?v=16"' in html, "index.html styles.css?v=16")
-    ok('src="calc.js?v=16"' in html, "index.html calc.js?v=16")
-    ok('src="app.js?v=16"' in html, "index.html app.js?v=16")
-    ok('?v=15' not in html, "index.html에 ?v=15 잔재 없음")
+    ok('href="styles.css?v=17"' in html, "index.html styles.css?v=17")
+    ok('src="calc.js?v=17"' in html, "index.html calc.js?v=17")
+    ok('src="app.js?v=17"' in html, "index.html app.js?v=17")
+    ok('?v=16' not in html, "index.html에 ?v=16 잔재 없음")
 
     ok("updateViaCache: 'none'" in app, "app.js updateViaCache: 'none'")
     ok("'controllerchange'" in app, "app.js controllerchange 자동 새로고침")
     ok("'visibilitychange'" in app, "app.js 화면 복귀 시 업데이트 확인")
-    ok("APP_VERSION = 'v16'" in app, "app.js 버전 v16 표시")
+    ok("APP_VERSION = 'v17'" in app, "app.js 버전 v17 표시")
 
     # v13 — 모드 탭 이름 4조 / 3조 / 내근, 4조 근무형태(주야비휴·당비비비)
     ok('data-mode="office">4조</button>' in html, "index.html 모드 탭 4조")
@@ -207,6 +208,75 @@ def static_checks():
     ok('.calc-help .calc-help-body {' in css, "styles.css calc-help-body 스타일")
     ok('border: 1px solid var(--border)' in css.split('.calc-help {')[1].split('}')[0] and 'background: var(--surface-2)' in css.split('.calc-help {')[1].split('}')[0], "styles.css calc-help 은은한 테두리·배경(테마 변수)")
     ok('prefers-reduced-motion' in css, "styles.css 화살표 회전 모션 줄이기 대응")
+
+    # v17 — 주간·야간 색 구분 강화 (8종 테마: 주간=하늘빛 블루 / 야간=딥 슬레이트·남색)
+    def _srgb_lin(c):
+        c = c / 255.0
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    def _lum(hexv):
+        r, g, b = [int(hexv[i:i + 2], 16) for i in (1, 3, 5)]
+        return 0.2126 * _srgb_lin(r) + 0.7152 * _srgb_lin(g) + 0.0722 * _srgb_lin(b)
+
+    def _contrast(a, b):
+        la, lb = _lum(a), _lum(b)
+        hi, lo = max(la, lb), min(la, lb)
+        return (hi + 0.05) / (lo + 0.05)
+
+    def _lab(hexv):
+        r, g, b = [_srgb_lin(int(hexv[i:i + 2], 16)) for i in (1, 3, 5)]
+        X = 0.4124 * r + 0.3576 * g + 0.1805 * b
+        Y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        Z = 0.0193 * r + 0.1192 * g + 0.9505 * b
+        def f(t): return t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116
+        fx, fy, fz = f(X / 0.95047), f(Y / 1.0), f(Z / 1.08883)
+        return (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
+
+    def _de(a, b):
+        la, lb = _lab(a), _lab(b)
+        return sum((x - y) ** 2 for x, y in zip(la, lb)) ** 0.5
+
+    v17_themes = {
+        "clean": ("#3B82F6", "#334155"),
+        "fire": ("#F59E0B", "#312E81"),
+        "pastel": ("#4A90E2", "#475569"),
+        "coral": ("#4A90E2", "#475569"),
+        "peach": ("#4A90E2", "#475569"),
+        "mint": ("#3B9BE8", "#475569"),
+        "lavender": ("#4A90E2", "#475569"),
+        "classic": ("#2563EB", "#334155"),
+    }
+    ti = app.find("var THEME_INFO = {")
+    theme_block = app[ti:app.find("var LEGACY_NIGHT_COLORS", ti)] if ti >= 0 else ""
+    old_nights = ("#7C6FF6", "#8B6FE8", "#8A74E8", "#6366F1", "#7C3AED")
+    for name, (vday, vnight) in v17_themes.items():
+        ok("colors: { day: '%s', night: '%s'," % (vday, vnight) in theme_block, "app.js v17 %s 주간 %s / 야간 %s" % (name, vday, vnight))
+        ok("'%s', '%s']" % (vday, vnight) in theme_block, "app.js v17 %s 테마 카드 점 순서(3번째 주간·4번째 야간)" % name)
+    color_lines = "\n".join(l for l in theme_block.splitlines() if "colors: {" in l)
+    ok(not any(o.lower() in color_lines.lower() for o in old_nights), "app.js THEME_INFO에 예전 연보라 야간 색 없음")
+    ok("var LEGACY_NIGHT_COLORS = ['#7c6ff6', '#8b6fe8', '#8a74e8', '#6366f1', '#7c3aed'];" in app, "app.js v17 예전 야간 기본색 목록")
+    ok("function migrateLegacyNightColor(" in app and "migrateLegacyNightColor(s.settings)" in app, "app.js v17 예전 야간 기본색 → 새 테마 야간 색 이동")
+    ok("카드의 점 세 번째·네 번째가 그 테마의 주간·야간 색이에요." in app, "app.js v17 테마 카드 점 안내(주간·야간)")
+    ok("night: '#334155'" in calc, "calc.js DEFAULT_COLORS.night #334155")
+    ok("--c-night: #334155;" in css and "--c-night-soft: rgba(51, 65, 85, .14);" in css, "styles.css 기본 --c-night·--c-night-soft 슬레이트")
+    for name in ("clean", "fire", "classic"):
+        vday, vnight = v17_themes[name]
+        ok(_contrast(vnight, "#FFFFFF") >= 8, "v17 %s 야간 배지 흰 글씨 대비 ≥ 8:1" % name)
+        ok(_de(vday, vnight) >= 50, "v17 %s 주간·야간 색 차이 ΔE ≥ 50" % name)
+    p_light_day = "--b-day-bg: #D8F1FF; --b-day-ink: #075985;"
+    p_light_night = "--b-night-bg: #CBD5E1; --b-night-ink: #0F172A;"
+    p_dark_day = "--b-day-bg: #0C4A6E; --b-day-ink: #E0F2FE;"
+    p_dark_night = "--b-night-bg: #475569; --b-night-ink: #F1F5F9;"
+    ok(css.count(p_light_day) == 5, "styles.css 파스텔 5종 라이트 주간 하늘빛 틴트(#D8F1FF/#075985)")
+    ok(css.count(p_light_night) == 5, "styles.css 파스텔 5종 라이트 야간 슬레이트 틴트(#CBD5E1/#0F172A)")
+    ok(css.count(p_dark_day) == 5, "styles.css 파스텔 5종 다크 주간 딥 스카이(#0C4A6E/#E0F2FE)")
+    ok(css.count(p_dark_night) == 5, "styles.css 파스텔 5종 다크 야간 슬레이트(#475569/#F1F5F9)")
+    for old in ("#E0E7FF", "#E9E2FF", "#EAE3FF", "#E4E3FF", "#ECE3FF", "#3A2E73", "#332E6B", "#2F2C69", "#3D2E78", "#312E81"):
+        ok(old.lower() not in css.lower(), "styles.css에 예전 야간 색 %s 없음" % old)
+    ok(_contrast("#075985", "#D8F1FF") >= 4.5 and _contrast("#0F172A", "#CBD5E1") >= 8, "v17 파스텔 라이트 주간·야간 배지 글자 대비")
+    ok(_contrast("#E0F2FE", "#0C4A6E") >= 4.5 and _contrast("#F1F5F9", "#475569") >= 4.5, "v17 파스텔 다크 주간·야간 배지 글자 대비")
+    ok(_de("#D8F1FF", "#CBD5E1") >= 9.5, "v17 파스텔 라이트 주간·야간 배지 배경 색 차이 ΔE ≥ 9.5")
+    ok(_de("#0C4A6E", "#475569") >= 12, "v17 파스텔 다크 주간·야간 배지 배경 색 차이 ΔE ≥ 12")
 
     print("\n■ 정적 점검(서비스 워커·버전 표기)")
     if failures:

@@ -101,7 +101,7 @@
   };
 
   var DEFAULT_COLORS = {
-    day: '#2563eb', night: '#7c3aed', duty: '#ea580c', leave: '#16a34a', standby: '#0d9488'
+    day: '#2563eb', night: '#334155', duty: '#ea580c', leave: '#16a34a', standby: '#0d9488'
   };
 
   /* ------------------------------------------------------------------ *

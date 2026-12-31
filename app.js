@@ -13,48 +13,62 @@
   /* 화면 테마 8가지 — 기본값 clean. 각 테마에 어울리는 근무 색상 세트를 함께 갖고 있습니다. */
   var THEMES = ['clean', 'fire', 'pastel', 'coral', 'peach', 'mint', 'lavender', 'classic'];
   var DEFAULT_THEME = 'clean';
+  /* v17 — 주간은 밝은 하늘빛, 야간은 딥 슬레이트/남색 계열로 확실히 구분합니다.
+     테마 카드의 점 4개는 [테마 대표색 2개, 주간 색, 야간 색] 순서입니다. */
   var THEME_INFO = {
     clean: {
       name: '클린 블루',
-      dots: ['#3182F6', '#5B9BFF', '#60A5FA', '#FB8A3C'],
-      colors: { day: '#3B82F6', night: '#7C6FF6', duty: '#FB8A3C', leave: '#22B573', standby: '#14B8A6' }
+      dots: ['#3182F6', '#5B9BFF', '#3B82F6', '#334155'],
+      colors: { day: '#3B82F6', night: '#334155', duty: '#FB8A3C', leave: '#22B573', standby: '#14B8A6' }
     },
     fire: {
       name: '119 코랄레드',
-      dots: ['#F0525E', '#FB7185', '#FF8A8A', '#F59E0B'],
-      colors: { day: '#F59E0B', night: '#6366F1', duty: '#F0525E', leave: '#10B981', standby: '#06B6D4' }
+      dots: ['#F0525E', '#FB7185', '#F59E0B', '#312E81'],
+      colors: { day: '#F59E0B', night: '#312E81', duty: '#F0525E', leave: '#10B981', standby: '#06B6D4' }
     },
     pastel: {
       name: '파스텔 스카이',
-      dots: ['#5C9CE6', '#87BDF7', '#92C5F8', '#F5B04C'],
-      colors: { day: '#4A90E2', night: '#7C6FF6', duty: '#F5A64C', leave: '#22B573', standby: '#14B8A6' }
+      dots: ['#5C9CE6', '#87BDF7', '#4A90E2', '#475569'],
+      colors: { day: '#4A90E2', night: '#475569', duty: '#F5A64C', leave: '#22B573', standby: '#14B8A6' }
     },
     coral: {
       name: '파스텔 핑크',
-      dots: ['#E86F9A', '#F49BB9', '#F6A5BF', '#8B6FE8'],
-      colors: { day: '#4A90E2', night: '#8B6FE8', duty: '#E86F9A', leave: '#2EB396', standby: '#17A9B5' }
+      dots: ['#E86F9A', '#F49BB9', '#4A90E2', '#475569'],
+      colors: { day: '#4A90E2', night: '#475569', duty: '#E86F9A', leave: '#2EB396', standby: '#17A9B5' }
     },
     peach: {
       name: '파스텔 피치',
-      dots: ['#EE8B5E', '#F6AE87', '#F8B792', '#8B6FE8'],
-      colors: { day: '#4A90E2', night: '#8B6FE8', duty: '#EE8B5E', leave: '#2EB396', standby: '#17A9B5' }
+      dots: ['#EE8B5E', '#F6AE87', '#4A90E2', '#475569'],
+      colors: { day: '#4A90E2', night: '#475569', duty: '#EE8B5E', leave: '#2EB396', standby: '#17A9B5' }
     },
     mint: {
       name: '파스텔 민트',
-      dots: ['#2EB396', '#5DD1B7', '#68D8BF', '#F5A64C'],
-      colors: { day: '#3B9BE8', night: '#7C6FF6', duty: '#F5A64C', leave: '#2EB396', standby: '#1FA6B8' }
+      dots: ['#2EB396', '#5DD1B7', '#3B9BE8', '#475569'],
+      colors: { day: '#3B9BE8', night: '#475569', duty: '#F5A64C', leave: '#2EB396', standby: '#1FA6B8' }
     },
     lavender: {
       name: '파스텔 라벤더',
-      dots: ['#8A74E8', '#AC9BF2', '#B5A5F5', '#F29A6A'],
-      colors: { day: '#4A90E2', night: '#8A74E8', duty: '#F29A6A', leave: '#2EB396', standby: '#17A9B5' }
+      dots: ['#8A74E8', '#AC9BF2', '#4A90E2', '#475569'],
+      colors: { day: '#4A90E2', night: '#475569', duty: '#F29A6A', leave: '#2EB396', standby: '#17A9B5' }
     },
     classic: {
       name: '클래식 블루',
-      dots: ['#2F6FE4', '#4D8BF5', '#5B96F7', '#EA580C'],
-      colors: { day: '#2563EB', night: '#7C3AED', duty: '#EA580C', leave: '#16A34A', standby: '#0D9488' }
+      dots: ['#2F6FE4', '#4D8BF5', '#2563EB', '#334155'],
+      colors: { day: '#2563EB', night: '#334155', duty: '#EA580C', leave: '#16A34A', standby: '#0D9488' }
     }
   };
+  /* v17 이전 테마들의 기본 '야간' 색(블루와 헷갈리는 연보라·인디고) — 저장값이 이 중 하나면
+     사용자가 따로 고른 색이 아니라 예전 기본값으로 보고 현재 테마의 새 야간 색으로 옮깁니다. */
+  var LEGACY_NIGHT_COLORS = ['#7c6ff6', '#8b6fe8', '#8a74e8', '#6366f1', '#7c3aed'];
+  function migrateLegacyNightColor(settings) {
+    var key = THEMES.indexOf(settings.theme) >= 0 ? settings.theme : DEFAULT_THEME;
+    var n = settings.colors && settings.colors.night;
+    if (n && LEGACY_NIGHT_COLORS.indexOf(String(n).toLowerCase()) >= 0) {
+      settings.colors.night = THEME_INFO[key].colors.night;
+      return true;
+    }
+    return false;
+  }
   function themeName(k) { return (THEME_INFO[k] || THEME_INFO[DEFAULT_THEME]).name; }
   var SCOPE_LABELS = { '전일': '전일', '반일|오전': '반일(오전)', '반일|오후': '반일(오후)', '시간': '시간' };
   var DEFAULT_RANK = '소방교';
@@ -102,6 +116,10 @@
         if (!s.settings.rates[y]) s.settings.rates[y] = JSON.parse(JSON.stringify(C.DEFAULT_RATES[y]));
       });
       s.settings.colors = Object.assign({}, C.DEFAULT_COLORS, s.settings.colors || {});
+      // v17: 예전 기본 '야간' 색(연보라 계열)을 새 테마 기본색으로 옮겼다면 바로 저장해 다음에도 새 색을 씁니다.
+      if (migrateLegacyNightColor(s.settings)) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) {}
+      }
       s.settings.extraHolidays = s.settings.extraHolidays && typeof s.settings.extraHolidays === 'object' ? s.settings.extraHolidays : {};
       // 예전에 저장된 설정에는 없던 항목 — 없거나 잘못된 값이면 기본 근무표 기준으로 채웁니다.
       s.settings.centerSchedule = C.normalizeCenterSchedule(s.settings.centerSchedule);
@@ -1135,7 +1153,7 @@
           '<span class="theme-check" aria-hidden="true">' + (on ? '✓' : '') + '</span></button>';
       }).join('') +
       '</div>' +
-      '<p class="hint">지금 테마: <b>' + esc(themeName(s.theme)) + '</b> · 테마 변경 시 근무 색상(주간·야간·당직·복무·대기)도 함께 바뀝니다. 근무 색만 따로 고르려면 아래 ‘근무 색상 · 연차 · 공동근무’에서 바꿀 수 있어요.</p></div>';
+      '<p class="hint">지금 테마: <b>' + esc(themeName(s.theme)) + '</b> · 테마 변경 시 근무 색상(주간·야간·당직·복무·대기)도 함께 바뀝니다. 카드의 점 세 번째·네 번째가 그 테마의 주간·야간 색이에요. 근무 색만 따로 고르려면 아래 ‘근무 색상 · 연차 · 공동근무’에서 바꿀 수 있어요.</p></div>';
 
     // 1) 계급·단가표
     html += '<form class="settings-block" onsubmit="App.savePaySettings(event)">' +
@@ -1629,7 +1647,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v16';
+  var APP_VERSION = 'v17';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;
