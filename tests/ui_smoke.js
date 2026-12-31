@@ -306,6 +306,45 @@
   has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', '초기화 후에도 달력 정상');
   ok(window.__store['pay119.view'] === undefined || window.__store['pay119.view'] !== undefined, 'view 키 처리');
 
+  console.log('\n■ UI 9. 공동근무 시간 설정에 따른 인수인계 안내 문구 동적 연동');
+  // 초기화 직후 기본 30분
+  App.openDay('2027-01-07');
+  has(E('modalBody'), '공동근무 (인수인계 30분)', '기본 30분: 제목');
+  has(E('modalBody'), '정시 출근(주간·당직 08:30 / 야간 17:30)', '기본 30분: 정시 출근 안내 08:30 / 17:30');
+  has(E('modalBody'), '인수인계 시간대(08:30~09:00 / 17:30~18:00)', '기본 30분: 인수인계 시간대 안내');
+  E('btnSettings')._listeners.click[0]();
+  has(E('modalBody'), '주간·당직 08:30~09:00 / 야간 17:30~18:00', '기본 30분: 설정 안내');
+  // 20분 — 타 시·도용
+  E('setJoint').value = '20';
+  App.saveDisplaySettings(evt());
+  has(E('modalBody'), '주간·당직 08:40~09:00 / 야간 17:40~18:00', '20분: 설정 안내 08:40 / 17:40');
+  App.openDay('2027-01-07');
+  has(E('modalBody'), '공동근무 (인수인계 20분)', '20분: 제목');
+  has(E('modalBody'), '자동 판정: <b>+20분 인정</b>', '20분: 자동 판정 +20분');
+  has(E('modalBody'), '정시 출근(주간·당직 08:40 / 야간 17:40)', '20분: 정시 출근 안내 08:40 / 17:40');
+  has(E('modalBody'), '인수인계 시간대(08:40~09:00 / 17:40~18:00)', '20분: 인수인계 시간대 안내');
+  App.showExtraForm('2027-01-07');
+  has(E('modalBody'), '인수인계 시간대(08:40~09:00 / 17:40~18:00)와 겹치면 공동근무는 0분', '20분: 추가근무 폼 안내');
+  // 0분 — 자동 인정 안 함
+  E('btnSettings')._listeners.click[0]();
+  E('setJoint').value = '0';
+  App.saveDisplaySettings(evt());
+  has(E('modalBody'), '공동근무 0분: 자동 인정하지 않습니다', '0분: 설정 안내');
+  App.openDay('2027-01-07');
+  has(E('modalBody'), '공동근무 (인수인계 0분)', '0분: 제목');
+  has(E('modalBody'), '자동 판정: <b>0분 (미인정)</b> — 공동근무 설정 0분', '0분: 자동 판정 0분 사유');
+  has(E('modalBody'), '공동근무 설정이 0분이라 자동 인정하지 않습니다', '0분: 안내 문구');
+  App.showExtraForm('2027-01-07');
+  has(E('modalBody'), '공동근무 0분 설정이라 인수인계 겹침은 따지지 않음', '0분: 추가근무 폼 안내');
+  // 30분으로 복원
+  E('btnSettings')._listeners.click[0]();
+  E('setJoint').value = '30';
+  App.saveDisplaySettings(evt());
+  ok(S().settings.jointMinutes === 30, '공동근무 30분 복원');
+  App.openDay('2027-01-07');
+  has(E('modalBody'), '자동 판정: <b>+30분 인정</b>', '30분 복원 후 자동 판정 +30분');
+  E('modalClose')._listeners.click[0]();
+
   console.log('\n================================================');
   console.log('UI 통과 ' + passed + '건' + (failed ? ', 실패 ' + failed + '건' : ''));
   if (failed) { console.log('실패 목록:'); failures.forEach(function (f) { console.log('  - ' + f); }); }

@@ -6,7 +6,7 @@
  *  - 교대근무표(2027-01-05 전환: 3조 당비비 → 상황실 4조 주야비휴 / 센터 3조 당비비 유지)
  *  - 공휴일(2026·2027년 내장 + 사용자 추가 공휴일)
  *  - 복무사항(연가·특별휴가·교육·출장·지참·지각·외출·조퇴·반가 등) 환산시간·일수
- *  - 공동근무(인수인계 30분) 자동 인정/미인정(연속근무·지참·조기출근 중복 등)
+ *  - 공동근무(인수인계, 설정한 공동근무 분) 자동 인정/미인정(연속근무·지참·조기출근 중복 등)
  *  - 휴일근무·야간근무 인정 규칙
  *  - 월간 요약과 3대 수당(초과·야간·휴일), 10원 미만 절사
  *  - 내근 모드(출근/퇴근/공제분 → 지급시간 10 + MIN(45, FLOOR(초과분/60)))
@@ -33,7 +33,7 @@
   var SHIFT_LABELS = { '주': '주간', '야': '야간', '당': '당직', '비': '비번', '휴': '휴무', '미': '편성 전' };
   var SHIFT_MIN = { '주': 540, '야': 900, '당': 1440 };            // 기본근무시간(분)
   var SHIFT_WINDOW = { '주': [540, 1080], '야': [1080, 1980], '당': [540, 1980] }; // 근무 구간(자정 기준 분)
-  var HANDOVER = { '주': [510, 540], '야': [1050, 1080], '당': [510, 540] };       // 인수인계(공동근무) 시간대
+  var HANDOVER = { '주': [510, 540], '야': [1050, 1080], '당': [510, 540] };       // 인수인계(공동근무) 30분 기본값(참고용) — 실제 구간은 handoverWindow(shift, jointMinutes)
   var NIGHT_WINDOW = [1320, 1800];    // 22:00 ~ 익일 06:00
   var HOLIDAY_WINDOW = [540, 1080];   // 09:00 ~ 18:00
   var DAY_MINUTES = 480;              // 1일 기준 시간(분)
@@ -331,8 +331,22 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * 공동근무(인수인계 30분)
+   * 공동근무(인수인계) — 설정한 공동근무 분만큼 근무 시작 전 구간
    * ------------------------------------------------------------------ */
+  /**
+   * 근무 시작(주간·당직 09:00 / 야간 18:00) 직전 공동근무(인수인계) 시간대 [시작, 종료](자정 기준 분).
+   * 예: jointMinutes 30 → 주간 [510, 540](08:30~09:00), 20 → [520, 540](08:40~09:00), 야간 20 → [1060, 1080](17:40~18:00)
+   * @returns {number[]|null} jointMinutes가 0 이하이거나 근무 구분이 아니면 null
+   */
+  function handoverWindow(shift, jointMinutes) {
+    var win = SHIFT_WINDOW[shift];
+    if (!win || !SHIFT_MIN[shift]) return null;
+    var jm = jointMinutes == null ? 30 : +jointMinutes;
+    if (!(jm > 0)) return null;
+    var end = win[0];
+    return [end - jm, end];
+  }
+
   /**
    * @param {object} p
    *   shift: '주'|'야'|'당'
@@ -348,8 +362,9 @@
     var shift = p.shift;
     var jointMinutes = p.jointMinutes == null ? 30 : +p.jointMinutes;
     if (!SHIFT_MIN[shift]) return { minutes: 0, auto: 0, reasons: ['근무일이 아님'] };
+    var jm = jointMinutes > 0 ? jointMinutes : 0;
     var override = p.override || 'auto';
-    if (override === 'yes') return { minutes: jointMinutes, auto: jointDutyAuto(p).minutes, forced: true };
+    if (override === 'yes') return { minutes: jm, auto: jointDutyAuto(p).minutes, forced: true };
     if (override === 'no') return { minutes: 0, auto: jointDutyAuto(p).minutes, forced: true };
     var r = jointDutyAuto(p);
     return { minutes: r.minutes, auto: r.minutes, reasons: r.reasons };
@@ -358,9 +373,11 @@
   function jointDutyAuto(p) {
     var shift = p.shift;
     var jointMinutes = p.jointMinutes == null ? 30 : +p.jointMinutes;
+    if (!SHIFT_MIN[shift]) return { minutes: 0, reasons: ['근무일이 아님'] };
     var win = SHIFT_WINDOW[shift];
     var shiftStart = win[0];
-    var ho = HANDOVER[shift];
+    var ho = handoverWindow(shift, jointMinutes);
+    if (!ho) return { minutes: 0, reasons: ['공동근무 설정 0분'] };
     var attendance = p.attendance || [];
     var extras = p.extras || [];
     var reasons = [];
@@ -982,7 +999,7 @@
 
     // 복무·추가근무·공동근무
     attendanceSpec: attendanceSpec, extraSpec: extraSpec, unionLength: unionLength,
-    jointDuty: jointDuty, jointDutyAuto: jointDutyAuto, jointDutySequence: jointDutySequence,
+    handoverWindow: handoverWindow, jointDuty: jointDuty, jointDutyAuto: jointDutyAuto, jointDutySequence: jointDutySequence,
 
     // 내근
     deskOvertime: deskOvertime, deskPaidHours: deskPaidHours,

@@ -95,6 +95,18 @@
     return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
   }
 
+  // 공동근무(인수인계) 시간대 안내 문구 — 설정한 공동근무(분)에 따라 달라집니다. 0분이면 null
+  function handoverTimes() {
+    var jm = +state.settings.jointMinutes;
+    if (!(jm > 0)) return null;
+    var day = C.handoverWindow('주', jm), night = C.handoverWindow('야', jm);
+    if (!day || !night) return null;
+    return {
+      dayStart: C.minToHHMM(day[0]), dayRange: C.minToHHMM(day[0]) + '~' + C.minToHHMM(day[1]),
+      nightStart: C.minToHHMM(night[0]), nightRange: C.minToHHMM(night[0]) + '~' + C.minToHHMM(night[1])
+    };
+  }
+
   function isShiftMode() { return state.settings.mode !== 'desk'; }
   function activeTeam() {
     var s = state.settings;
@@ -452,10 +464,14 @@
       var lbl = v === 'auto' ? '자동' : (v === 'yes' ? '인정' : '미인정');
       return '<button type="button" class="' + (override === v ? 'on' : '') + '" onclick="App.setJointOverride(\'' + date + '\',\'' + v + '\')">' + lbl + '</button>';
     }).join('');
-    return '<div class="sec"><div class="sec-top"><h3>공동근무 (인수인계 ' + state.settings.jointMinutes + '분)</h3></div>' +
+    var ht = handoverTimes();
+    var hint = ht
+      ? '정시 출근(주간·당직 ' + ht.dayStart + ' / 야간 ' + ht.nightStart + ')일 때만 인정. 지참·지각·반가(오전)·휴가·교육·출장, 전날 야간·당직 연속근무, 조기출근이 인수인계 시간대(' + ht.dayRange + ' / ' + ht.nightRange + ')와 겹치면 자동 0분.'
+      : '공동근무 설정이 0분이라 자동 인정하지 않습니다. 설정에서 공동근무(분)를 바꾸면 인수인계 시간대와 함께 달라집니다.';
+    return '<div class="sec"><div class="sec-top"><h3>공동근무 (인수인계 ' + (+state.settings.jointMinutes || 0) + '분)</h3></div>' +
       '<p class="hint">자동 판정: <b>' + autoTxt + '</b>' + (reason ? ' — ' + esc(reason) : '') + '</p>' +
       '<div class="seg" role="group" aria-label="공동근무 인정 여부">' + seg + '</div>' +
-      '<p class="hint">정시 출근(주간·당직 08:30 / 야간 17:30)일 때만 인정. 지참·지각·반가(오전)·휴가·교육·출장, 전날 야간·당직 연속근무, 조기출근이 인수인계 시간대와 겹치면 자동 0분.</p></div>';
+      '<p class="hint">' + hint + '</p></div>';
   }
 
   function extraListHtml(date, d, daily) {
@@ -715,6 +731,12 @@
   /* ------------------------------------------------------------------ *
    * 대기·추가근무 폼
    * ------------------------------------------------------------------ */
+  function extraHandoverHint() {
+    var ht = handoverTimes();
+    if (!ht) return '공동근무 0분 설정이라 인수인계 겹침은 따지지 않음';
+    return '인수인계 시간대(' + ht.dayRange + ' / ' + ht.nightRange + ')와 겹치면 공동근무는 0분';
+  }
+
   function showExtraForm(date, id) {
     modalCtx.day = date;
     var daily = state.data[date] || {};
@@ -731,7 +753,7 @@
       '<div class="field"><label for="exEnd">종료 시각</label><input id="exEnd" type="time" value="' + esc(entry && entry.end ? entry.end : '') + '"></div></div>' +
       '<div class="field" id="exMinField" ' + (mode === 'time' ? 'hidden' : '') + '><label for="exMinutes">시간(분)</label><input id="exMinutes" type="number" min="0" max="1440" step="10" value="' + (entry && entry.minutes ? entry.minutes : '') + '"></div>' +
       '<div class="field"><label for="exMemo">메모</label><input id="exMemo" type="text" maxlength="80" value="' + esc(entry ? entry.memo || '' : '') + '" placeholder="예: 훈련, 조기출근, 재난망 대응"></div>' +
-      '<p class="hint">조기출근은 시작~종료 시간을 입력하세요(예: 주간 07:00~09:00 → 120분 추가, 인수인계 08:30~09:00과 겹치면 공동근무는 0분). 밤을 넘기는 시간대(예: 22:00~01:00)도 그대로 입력할 수 있습니다. 편성 근무 시간(주간 09:00~18:00 · 야간 18:00~09:00 · 당직 09:00~09:00)과 겹치는 시간대는 입력할 수 없습니다.</p>' +
+      '<p class="hint">조기출근은 시작~종료 시간을 입력하세요(예: 주간 07:00~09:00 → 120분 추가, ' + extraHandoverHint() + '). 밤을 넘기는 시간대(예: 22:00~01:00)도 그대로 입력할 수 있습니다. 편성 근무 시간(주간 09:00~18:00 · 야간 18:00~09:00 · 당직 09:00~09:00)과 겹치는 시간대는 입력할 수 없습니다.</p>' +
       '<div class="row-actions"><button type="submit" class="btn primary">저장</button><button type="button" class="btn" onclick="App.backToDay()">취소</button>' +
       (entry ? '<button type="button" class="btn danger" onclick="App.deleteExtra(\'' + date + '\',\'' + esc(entry.id) + '\')">삭제</button>' : '') + '</div></form>';
     $('modalBody').innerHTML = body;
@@ -986,6 +1008,9 @@
       }).join('') +
       '<div class="row2"><div class="field"><label for="setGrant">연간 연가 부여일수</label><input id="setGrant" type="number" min="0" max="80" step="0.5" value="' + s.annualGrant + '"></div>' +
       '<div class="field"><label for="setJoint">공동근무(분)</label><input id="setJoint" type="number" min="0" max="120" step="5" value="' + s.jointMinutes + '"></div></div>' +
+      '<p class="hint">' + (handoverTimes()
+        ? '인수인계 시간대: 주간·당직 ' + handoverTimes().dayRange + ' / 야간 ' + handoverTimes().nightRange + ' — 정시 출근 시 이 시간만큼 자동 인정, 조기출근이 이 시간대와 겹치면 0분.'
+        : '공동근무 0분: 자동 인정하지 않습니다.') + '</p>' +
       '<div class="btn-row"><button type="submit" class="btn primary">저장</button><button type="button" class="btn" onclick="App.resetColors()">색상 기본값</button></div></form>';
 
     // 3) 추가 공휴일

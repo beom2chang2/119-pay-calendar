@@ -180,6 +180,66 @@ section('2. 공동근무(인수인계 30분) — 인정·미인정·이중산정
   eq(d.jointMin, 0, '정시 출근이어도 수동 "미인정" → 공동근무 0분');
   eq(d.jointAuto, 30, '자동 판정은 30분');
 }
+// 공동근무 시간 설정(jointMinutes)에 따른 인수인계 구간 동적 연동
+{
+  deepEq(C.handoverWindow('주', 30), [510, 540], '주간·30분 인수인계 08:30~09:00');
+  deepEq(C.handoverWindow('야', 30), [1050, 1080], '야간·30분 인수인계 17:30~18:00');
+  deepEq(C.handoverWindow('당', 30), [510, 540], '당직·30분 인수인계 08:30~09:00');
+  deepEq(C.handoverWindow('주', null), [510, 540], 'jointMinutes 생략 시 30분 기본값');
+  deepEq(C.handoverWindow('주', 20), [520, 540], '주간·20분 인수인계 08:40~09:00');
+  deepEq(C.handoverWindow('야', 20), [1060, 1080], '야간·20분 인수인계 17:40~18:00');
+  eq(C.handoverWindow('주', 0), null, '0분이면 인수인계 구간 없음');
+  eq(C.handoverWindow('주', -10), null, '음수면 인수인계 구간 없음');
+  eq(C.handoverWindow('비', 30), null, '근무일이 아니면 인수인계 구간 없음');
+
+  const exAt = (date, start, end) => ({ [date]: { extra: [{ id: 'x', mode: 'time', start, end, memo: '' }] } });
+  const ctx20 = (data) => ctxOf('office', 1, data, { jointMinutes: 20 });
+
+  // 30분(기본): 인수인계 08:30~09:00
+  let d = C.computeDay('2027-01-07', ctxOf('office', 1, exAt('2027-01-07', '08:00', '08:30')));
+  eq(d.earlyOverlap, false, '30분: 08:00~08:30 조기출근은 인수인계와 겹치지 않음');
+  eq(d.jointMin, 30, '30분: 08:00~08:30 조기출근 → 공동근무 30분 유지');
+  d = C.computeDay('2027-01-07', ctxOf('office', 1, exAt('2027-01-07', '08:00', '08:45')));
+  eq(d.earlyOverlap, true, '30분: 08:00~08:45 조기출근은 인수인계와 겹침');
+  eq(d.jointMin, 0, '30분: 08:00~08:45 조기출근 → 공동근무 0분');
+  ok(d.jointReasons.indexOf('조기출근이 인수인계 시간대(08:30~09:00)와 겹침') >= 0, '30분: 겹침 사유 문구 08:30~09:00');
+
+  // 20분: 주간·당직 08:40~09:00 / 야간 17:40~18:00
+  d = C.computeDay('2027-01-07', ctx20(exAt('2027-01-07', '08:00', '08:40')));
+  eq(d.earlyOverlap, false, '20분: 주간 08:00~08:40 조기출근은 인수인계와 겹치지 않음');
+  eq(d.jointMin, 20, '20분: 주간 08:00~08:40 → 공동근무 20분 인정');
+  eq(d.workedMin, 540 + 20 + 40, '20분: 주간 540 + 공동 20 + 추가 40 = 600분');
+  d = C.computeDay('2027-01-07', ctx20(exAt('2027-01-07', '08:00', '08:45')));
+  eq(d.earlyOverlap, true, '20분: 주간 08:00~08:45 조기출근은 인수인계와 겹침(08:40~09:00)');
+  eq(d.jointMin, 0, '20분: 주간 08:00~08:45 → 공동근무 0분');
+  ok(d.jointReasons.indexOf('조기출근이 인수인계 시간대(08:40~09:00)와 겹침') >= 0, '20분: 주간 겹침 사유 문구 08:40~09:00');
+  d = C.computeDay('2027-01-08', ctx20(exAt('2027-01-08', '17:00', '17:40')));
+  eq(d.shift, '야', '01-08 1팀은 야간');
+  eq(d.earlyOverlap, false, '20분: 야간 17:00~17:40 조기출근은 인수인계와 겹치지 않음');
+  eq(d.jointMin, 20, '20분: 야간 17:00~17:40 → 공동근무 20분 인정');
+  d = C.computeDay('2027-01-08', ctx20(exAt('2027-01-08', '17:30', '17:50')));
+  eq(d.earlyOverlap, true, '20분: 야간 17:30~17:50 조기출근은 인수인계와 겹침(17:40~18:00)');
+  eq(d.jointMin, 0, '20분: 야간 17:30~17:50 → 공동근무 0분');
+  ok(d.jointReasons.indexOf('조기출근이 인수인계 시간대(17:40~18:00)와 겹침') >= 0, '20분: 야간 겹침 사유 문구 17:40~18:00');
+  // 20분 설정에서도 정시 출근만 하면 +20분
+  d = C.computeDay('2027-01-07', ctx20({}));
+  eq(d.jointMin, 20, '20분 설정: 정시 출근 시 공동근무 +20분');
+  eq(d.workedMin, 560, '20분 설정: 주간 실근무 540 + 20 = 560분');
+  d = C.computeDay('2027-01-03', ctxOf('office', 1, {}, { jointMinutes: 20 }));
+  eq(d.shift, '당', '01-03 1팀은 당직');
+  eq(d.jointMin, 20, '20분 설정: 당직 정시 출근 시 공동근무 +20분');
+
+  // 0분: 자동 인정하지 않음
+  d = C.computeDay('2027-01-07', ctxOf('office', 1, {}, { jointMinutes: 0 }));
+  eq(d.jointMin, 0, '0분 설정: 공동근무 0분');
+  eq(d.jointAuto, 0, '0분 설정: 자동 판정도 0분');
+  eq(d.workedMin, 540, '0분 설정: 주간 실근무 540분');
+  deepEq(C.jointDutyAuto({ shift: '주', attendance: [], extras: [], prevShift: null, jointMinutes: 0 }), { minutes: 0, reasons: ['공동근무 설정 0분'] },
+    '0분 설정: jointDutyAuto → { minutes: 0, reasons: ["공동근무 설정 0분"] }');
+  eq(C.jointDuty({ shift: '주', attendance: [], extras: [], prevShift: null, override: 'auto', jointMinutes: 0 }).minutes, 0, '0분 설정: jointDuty 0분');
+  eq(C.jointDuty({ shift: '주', attendance: [], extras: [], prevShift: null, override: 'yes', jointMinutes: 0 }).minutes, 0, '0분 설정: 수동 인정이어도 0분');
+  eq(C.jointDutySequence(['주', '주'], 0)[0], 0, '0분 설정: jointDutySequence 0분');
+}
 
 /* ================================================================== *
  * 3. 휴일근무 규칙
