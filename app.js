@@ -346,7 +346,7 @@
           inner += '<span class="badge shift-empty" aria-hidden="true">&nbsp;</span>';
         }
         var cp = C.getCounterpart(d.date, mode, schedOf());
-        if (cp.type === 'center') inner += '<span class="cp">센' + cp.centerTeam + '팀</span>';
+        if (cp.type === 'center') inner += '<span class="cp cp-t' + cp.centerTeam + '">센' + cp.centerTeam + '팀</span>';
         else if (cp.type === 'office') inner += '<span class="cp">' + esc(cp.text.replace('상황실 ', '').replace(' / ', '·')) + '</span>';
         var types = [];
         d.specs.forEach(function (s) { if (types.indexOf(s.type) < 0) types.push(s.type); });
@@ -385,7 +385,14 @@
       var items = [['주간', c.day], ['야간', c.night], ['당직', c.duty], ['복무·휴가', c.leave], ['대기·추가', c.standby]];
       html = items.map(function (it) {
         return '<span class="lg"><i class="sw" style="background:' + esc(it[1]) + '"></i>' + it[0] + '</span>';
-      }).join('') + '<span class="lg">· 비번·휴무는 달력 칸에 표시하지 않습니다</span>';
+      }).join('');
+      // 상황실 기준 달력의 작은 글씨(센터 당직 팀)는 팀별 글자색으로 구분됩니다.
+      if (state.settings.mode === 'office') {
+        html += '<span class="lg"><i class="sw" style="background:var(--cp-t1)"></i>센1팀</span>' +
+          '<span class="lg"><i class="sw" style="background:var(--cp-t2)"></i>센2팀</span>' +
+          '<span class="lg"><i class="sw" style="background:var(--cp-t3)"></i>센3팀</span>';
+      }
+      html += '<span class="lg">· 비번·휴무는 달력 칸에 표시하지 않습니다</span>';
     }
     $('legend').innerHTML = html;
   }
@@ -637,11 +644,11 @@
     } else if (d.shift === '주' || d.shift === '야' || d.shift === '당') {
       body += '<span class="badge big shift-' + d.shift + '">' + d.label + '</span><span class="time">' + C.shiftTimeText(d.shift) + ' · 기본 ' + (d.baseMin / 60) + '시간</span>';
       var cp = C.getCounterpart(date, mode, schedOf());
-      if (cp.text) body += '<span class="cp-line">' + esc(cp.text) + '</span>';
+      if (cp.text) body += '<span class="cp-line' + (cp.type === 'center' ? ' cp-t' + cp.centerTeam : '') + '">' + esc(cp.text) + '</span>';
     } else {
       body += '<span class="badge big shift-' + d.shift + '">' + d.label + '</span>';
       var cp2 = C.getCounterpart(date, mode, schedOf());
-      if (cp2.text) body += '<span class="cp-line">' + esc(cp2.text) + '</span>';
+      if (cp2.text) body += '<span class="cp-line' + (cp2.type === 'center' ? ' cp-t' + cp2.centerTeam : '') + '">' + esc(cp2.text) + '</span>';
     }
     if (d.holidayLabel && !(mode === 'desk')) body += '<span class="cp-line">공휴일 · ' + esc(d.holidayLabel) + '</span>';
     body += '</div>';
@@ -1557,7 +1564,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v11';
+  var APP_VERSION = 'v12';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;

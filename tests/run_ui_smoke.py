@@ -43,7 +43,7 @@ def static_checks():
     app = read("app.js")
     css = read("styles.css")
 
-    ok("CACHE_NAME = 'pay119-v11'" in sw, "sw.js 캐시 이름 pay119-v11")
+    ok("CACHE_NAME = 'pay119-v12'" in sw, "sw.js 캐시 이름 pay119-v12")
     ok("cache: 'no-store'" in sw, "sw.js 네트워크 요청 no-store(네트워크 우선)")
     ok("ignoreSearch: true" in sw, "sw.js 캐시 찾을 때 ?v= 쿼리 무시")
     ok("self.skipWaiting()" in sw, "sw.js install에서 skipWaiting")
@@ -52,14 +52,14 @@ def static_checks():
     ok("req.mode === 'navigate'" in sw, "sw.js 페이지 이동 요청 처리")
     ok("self.addEventListener('message'" in sw, "sw.js 페이지 메시지(SKIP_WAITING) 처리")
 
-    ok('href="styles.css?v=11"' in html, "index.html styles.css?v=11")
-    ok('src="calc.js?v=11"' in html, "index.html calc.js?v=11")
-    ok('src="app.js?v=11"' in html, "index.html app.js?v=11")
+    ok('href="styles.css?v=12"' in html, "index.html styles.css?v=12")
+    ok('src="calc.js?v=12"' in html, "index.html calc.js?v=12")
+    ok('src="app.js?v=12"' in html, "index.html app.js?v=12")
 
     ok("updateViaCache: 'none'" in app, "app.js updateViaCache: 'none'")
     ok("'controllerchange'" in app, "app.js controllerchange 자동 새로고침")
     ok("'visibilitychange'" in app, "app.js 화면 복귀 시 업데이트 확인")
-    ok("APP_VERSION = 'v11'" in app, "app.js 버전 v11 표시")
+    ok("APP_VERSION = 'v12'" in app, "app.js 버전 v12 표시")
     ok("swReloading" in app, "app.js 이중 새로고침 방지 플래그(swReloading)")
 
     # 화면 테마 8종 — CSS에 테마별 정의·밝은 그라데이션·글자색(잉크)이 모두 있는지
@@ -84,6 +84,25 @@ def static_checks():
     ok("DEFAULT_THEME = 'clean'" in app, "app.js 기본 테마 clean")
     ok('document.documentElement.setAttribute(\'data-theme\'' in app, "app.js data-theme 적용")
     ok('.theme-grid { display: grid; grid-template-columns: 1fr 1fr;' in css, "styles.css 테마 그리드 2열")
+
+    # 센터 당직팀(센1·센2·센3팀) 글자색 — 라이트/다크 색상과 규칙
+    light_root = re.search(r"\n:root \{(.*?)\n\}", css, re.S)
+    light_block = light_root.group(1) if light_root else ""
+    dark_root = re.search(r"@media \(prefers-color-scheme: dark\) \{\s*:root \{(.*?)\n  \}", css, re.S)
+    dark_block = dark_root.group(1) if dark_root else ""
+    team_light = {"1": "#2563EB", "2": "#047857", "3": "#C2410C"}
+    team_dark = {"1": "#60A5FA", "2": "#34D399", "3": "#FBBF24"}
+    for n in ("1", "2", "3"):
+        ok("--cp-t%s: %s" % (n, team_light[n]) in light_block, "styles.css 센%s팀 라이트 색(--cp-t%s %s)" % (n, n, team_light[n]))
+        ok("--cp-t%s: %s" % (n, team_dark[n]) in dark_block, "styles.css 센%s팀 다크 색(--cp-t%s %s)" % (n, n, team_dark[n]))
+        m_rule = re.search(r"\.cal-cell \.cp\.cp-t%s[^{]*\{([^}]*)\}" % n, css)
+        rule = m_rule.group(1) if m_rule else ""
+        ok("color: var(--cp-t%s)" % n in rule, "styles.css .cp.cp-t%s 글자색" % n)
+        ok("font-weight: 700" in rule, "styles.css .cp.cp-t%s 글자 두께 700" % n)
+        ok("height" not in rule, "styles.css .cp.cp-t%s 높이/줄높이 미변경" % n)
+        ok(".day-head .cp-line.cp-t%s" % n in css, "styles.css 상세 모달 .cp-line.cp-t%s 같은 색" % n)
+    ok("class=\"cp cp-t' + cp.centerTeam" in app, "app.js 달력 센터 당직팀에 cp-t 클래스")
+    ok("state.settings.mode === 'office'" in app and "background:var(--cp-t1)" in app, "app.js 상황실 범례에 팀별 색 힌트")
 
     print("\n■ 정적 점검(서비스 워커·버전 표기)")
     if failures:

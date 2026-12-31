@@ -59,6 +59,14 @@
   hasNot(cellOf('2027-01-05'), '>주간<', '01-05 비번 칸에 주간 배지 없음');
   hasNot(cellOf('2027-01-06'), '>휴무<', '01-06 휴무 칸에 휴무 배지 없음');
   has(cellOf('2027-01-05'), '>센3팀<', '상황실 보기에서 센터 당직 팀 표시');
+  // 센터 당직팀 글자색 — 같은 팀끼리 같은 클래스(cp-t1/2/3). 01-01 2팀 · 01-03 1팀 · 01-05 3팀
+  has(cellOf('2027-01-05'), '<span class="cp cp-t3">센3팀</span>', '센3팀 글자색 클래스 cp-t3');
+  has(cellOf('2027-01-03'), '<span class="cp cp-t1">센1팀</span>', '센1팀 글자색 클래스 cp-t1');
+  has(cellOf('2027-01-01'), '<span class="cp cp-t2">센2팀</span>', '센2팀 글자색 클래스 cp-t2');
+  ok(!/<span class="cp">/.test(E('calGrid')._html), '상황실 보기의 센터 당직 팀은 모두 cp-t 클래스를 가짐');
+  has(E('legend'), 'background:var(--cp-t1)"></i>센1팀', '상황실 범례에 센1팀 색 힌트');
+  has(E('legend'), 'background:var(--cp-t2)"></i>센2팀', '상황실 범례에 센2팀 색 힌트');
+  has(E('legend'), 'background:var(--cp-t3)"></i>센3팀', '상황실 범례에 센3팀 색 힌트');
   has(cellOf('2027-01-01'), '>신정<', '01-01 신정 공휴일 이름 표시');
   var sum1 = noComma(E('summarySection')._html);
   has(sum1, '538370', '1월 전체 수당 538,370원');
@@ -75,6 +83,7 @@
   App.openDay('2027-01-07');
   ok(E('modal').open, '날짜 상세 모달 열림');
   ok(E('modalTitle').textContent.indexOf('1월 7일') >= 0, '모달 제목에 날짜');
+  has(E('modalBody'), 'cp-line cp-t2">센터 당직 2팀', '상세 모달의 센터 당직 팀 줄에 같은 팀 색 클래스(cp-t2)');
   has(E('modalBody'), '공동근무', '공동근무 섹션');
   has(E('modalBody'), '9시간 30분', '정시 출근 실근무 9시간 30분');
   has(E('modalBody'), '자동 판정: <b>+30분 인정</b>', '공동근무 자동 +30분');
@@ -192,6 +201,7 @@
   has(cellOf('2027-01-02'), 'aria-label="2027-01-02 휴무 · 내근 기록 없음 상세"', '내근 토요일 aria-label에 휴무');
   has(E('legend'), '</i>주간</span>', '내근 범례에 주간 스와치');
   has(E('legend'), '초과근무 기록', '내근 범례에 초과근무 기록 스와치');
+  hasNot(E('legend'), '센1팀', '내근 범례에는 센터 팀 색 힌트 없음');
   // 평일 상세 모달 — 주간 배지·시간·내근 근무자
   App.openDay('2027-01-05');
   has(E('modalBody'), 'shift-주">주간</span>', '내근 평일 상세 모달 주간 배지');
@@ -236,9 +246,13 @@
   has(cellOf('2027-01-05'), '<span class="badge shift-당">당직</span>', '센터 3팀 01-05 당직 배지');
   ok(isBlankBadge(cellOf('2027-01-06')), '센터 3팀 01-06 비번은 빈 배지(shift-empty)만');
   has(cellOf('2027-01-06'), '>주4·야3<', '센터 보기에서 상황실 주4·야3 표시');
+  has(cellOf('2027-01-06'), '<span class="cp">주4·야3</span>', '센터 보기의 상황실 주야 표시는 팀 색 클래스 없음');
+  hasNot(E('legend'), '센1팀', '센터 범례에는 센터 팀 색 힌트 없음');
   has(E('counterpart'), '센터 기준', '센터 기준 안내');
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
   has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', '상황실 복귀 후 1팀 01-07 주간');
+  has(cellOf('2027-01-05'), '<span class="cp cp-t3">센3팀</span>', '상황실 복귀 후 센3팀 색 클래스 복귀');
+  has(E('legend'), 'background:var(--cp-t1)"></i>센1팀', '상황실 복귀 후 범례에 센1팀 색 힌트');
 
   console.log('\n■ UI 6. 일정 · 반복(매주) · 근무 겹침');
   App.jumpMonth(2027, 1);
@@ -293,7 +307,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v11', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v12', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -668,7 +682,7 @@
   ok(cellsOff.length === 31, '상황실 보기 2027년 1월 칸 31개');
   var alignedOff = 0, emptyOff = 0, visibleOff = 0;
   cellsOff.forEach(function (c) {
-    if (/<span class="badge shift-[^"]+"[^>]*>[^<]*<\/span><span class="cp">센\d팀<\/span>/.test(c)) alignedOff++;
+    if (/<span class="badge shift-[^"]+"[^>]*>[^<]*<\/span><span class="cp cp-t\d">센\d팀<\/span>/.test(c)) alignedOff++;
     var b = badgeOf(c);
     if (b && b.cls === 'empty') emptyOff++;
     if (b && (b.cls === '주' || b.cls === '야' || b.cls === '당')) visibleOff++;
@@ -677,8 +691,8 @@
   ok(visibleOff === 14 && emptyOff === 17, '상황실 보기 — 근무 배지 14일 · 빈 배지 17일: ' + visibleOff + '/' + emptyOff);
   ok(isBlankBadge(cellOf('2027-01-07')) === false && badgeOf(cellOf('2027-01-07')).cls === '주', '01-07 1팀 주간 — 보이는 배지');
   ok(isBlankBadge(cellOf('2027-01-05')) === true, '01-05 1팀 비번 — 빈 배지가 .cp 위 자리를 지킴');
-  has(cellOf('2027-01-05'), 'shift-empty" aria-hidden="true">&nbsp;</span><span class="cp">센', '빈 배지 바로 뒤에 센터 팀 표시');
-  has(cellOf('2027-01-07'), '</span><span class="cp">센', '근무 배지 바로 뒤에 센터 팀 표시');
+  has(cellOf('2027-01-05'), 'shift-empty" aria-hidden="true">&nbsp;</span><span class="cp cp-t', '빈 배지 바로 뒤에 센터 팀 표시');
+  has(cellOf('2027-01-07'), '</span><span class="cp cp-t', '근무 배지 바로 뒤에 센터 팀 표시');
 
   // 센터 보기 — 전환 후에는 상대 표시(주○·야○)가 있는 모든 날에 배지 자리가 먼저 옵니다.
   switchTab('center'); App.setTeam(3); App.jumpMonth(2027, 1);
