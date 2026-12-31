@@ -1,7 +1,7 @@
 /* 119근무수당 서비스 워커 — 오프라인 지원 / PWA 설치 가능
    앱 껍데기(HTML·CSS·JS·아이콘)를 캐시하고, 같은 출처의 GET 요청은 캐시 우선 + 백그라운드 갱신으로 응답합니다.
    파일을 수정해 배포할 때는 CACHE_NAME의 버전을 올려 주세요. */
-var CACHE_NAME = 'pay119-v6';
+var CACHE_NAME = 'pay119-v7';
 var ASSETS = [
   './',
   './index.html',

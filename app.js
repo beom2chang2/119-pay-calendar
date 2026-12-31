@@ -775,6 +775,10 @@
       '<button type="button" id="exModeTime" class="' + (mode === 'time' ? 'on' : '') + '" onclick="App.setExtraMode(\'time\')">시간대(시작~종료)</button>' +
       '<button type="button" id="exModeMin" class="' + (mode === 'minutes' ? 'on' : '') + '" onclick="App.setExtraMode(\'minutes\')">분 직접 입력</button>' +
       '</div><input type="hidden" id="exMode" value="' + mode + '"></div>' +
+      '<div class="field"><span class="lbl">빠른 선택</span><div class="preset-row" role="group" aria-label="빠른 선택">' +
+      '<button type="button" id="exPresetDay" class="btn preset" onclick="App.applyExtraPreset(\'day\')">주간 (9시간)</button>' +
+      '<button type="button" id="exPresetNight" class="btn preset" onclick="App.applyExtraPreset(\'night\')">야간 (15시간)</button>' +
+      '</div></div>' +
       '<div class="row2" id="exRange" ' + (mode === 'minutes' ? 'hidden' : '') + '>' +
       '<div class="field"><label for="exStart">시작 시각</label><input id="exStart" type="time" value="' + esc(entry && entry.start ? entry.start : '') + '"></div>' +
       '<div class="field"><label for="exEnd">종료 시각</label><input id="exEnd" type="time" value="' + esc(entry && entry.end ? entry.end : '') + '"></div></div>' +
@@ -794,6 +798,24 @@
     $('exModeMin').classList.toggle('on', mode === 'minutes');
     $('exRange').hidden = mode !== 'time';
     $('exMinField').hidden = mode !== 'minutes';
+  }
+
+  // 빠른 선택: 주간(09:00~18:00, 9시간) · 야간(18:00~09:00, 15시간)
+  // 분 직접 입력 모드에서 눌러도 시간대 모드로 바꿔 시작·종료 시각과 계산이 그대로 맞도록 합니다.
+  function applyExtraPreset(kind) {
+    var st = $('exStart'), en = $('exEnd'), memoEl = $('exMemo');
+    if (!st || !en) return;
+    setExtraMode('time');
+    var memo = memoEl ? memoEl.value.trim() : '';
+    if (kind === 'day') {
+      st.value = '09:00'; en.value = '18:00';
+      if (memoEl && (!memo || memo === '야간 추가근무')) memoEl.value = '주간 추가근무';
+      toast('주간 9시간(09:00~18:00)을 채웠습니다');
+    } else if (kind === 'night') {
+      st.value = '18:00'; en.value = '09:00';
+      if (memoEl && (!memo || memo === '주간 추가근무')) memoEl.value = '야간 추가근무';
+      toast('야간 15시간(18:00~09:00)을 채웠습니다');
+    }
   }
 
   function saveExtra(evt, date, id) {
@@ -1384,7 +1406,7 @@
     setTeam: setTeam, jumpMonth: jumpMonth, openMonthPicker: openMonthPicker,
     showAttendanceForm: showAttendanceForm, syncAttendanceForm: syncAttendanceForm,
     saveAttendance: saveAttendance, deleteAttendance: deleteAttendance,
-    showExtraForm: showExtraForm, setExtraMode: setExtraMode, saveExtra: saveExtra, deleteExtra: deleteExtra,
+    showExtraForm: showExtraForm, setExtraMode: setExtraMode, applyExtraPreset: applyExtraPreset, saveExtra: saveExtra, deleteExtra: deleteExtra,
     setJointOverride: setJointOverride, saveMemo: saveMemo,
     saveDesk: saveDesk, deleteDesk: deleteDesk,
     openEventForm: openEventForm, pickEventColor: pickEventColor, syncEventForm: syncEventForm,

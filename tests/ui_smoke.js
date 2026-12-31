@@ -594,6 +594,87 @@
   hasNot(E('calGrid'), 'shift-empty', '내근 보기에는 빈 배지 없음');
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
 
+  console.log('\n■ UI 12. 추가근무 빠른 선택 — 주간(9시간) · 야간(15시간)');
+  // 상황실 1팀 2027년 1월: 01-05 비번, 01-07 주간(근무 09:00~18:00)
+  switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
+  App.openDay('2027-01-05');
+  App.showExtraForm('2027-01-05');
+  has(E('modalBody'), '빠른 선택', '추가근무 폼에 빠른 선택 줄');
+  has(E('modalBody'), '주간 (9시간)', '빠른 선택 — “주간 (9시간)” 버튼');
+  has(E('modalBody'), '야간 (15시간)', '빠른 선택 — “야간 (15시간)” 버튼');
+  has(E('modalBody'), "App.applyExtraPreset('day')", '주간 버튼 → applyExtraPreset(day)');
+  has(E('modalBody'), "App.applyExtraPreset('night')", '야간 버튼 → applyExtraPreset(night)');
+  // 분 직접 입력 모드에서 주간(9시간) 누르면 → 시간대 모드로 전환 + 09:00~18:00 + 메모
+  App.setExtraMode('minutes');
+  ok(E('exMode').value === 'minutes' && E('exRange').hidden === true && E('exMinField').hidden === false, '준비: 분 직접 입력 모드');
+  App.applyExtraPreset('day');
+  ok(E('exMode').value === 'time' && E('exRange').hidden === false && E('exMinField').hidden === true, '주간 버튼 → 시간대 모드로 전환');
+  ok(E('exModeTime').classList.contains('on') && !E('exModeMin').classList.contains('on'), '시간대 모드 버튼 강조');
+  ok(E('exStart').value === '09:00' && E('exEnd').value === '18:00', '주간 버튼 → 09:00~18:00 입력');
+  ok(E('exMemo').value === '주간 추가근무', '주간 버튼 → 빈 메모를 “주간 추가근무”로');
+  has(E('toast'), '주간 9시간(09:00~18:00)을 채웠습니다', '주간 버튼 토스트');
+  App.saveExtra(evt(), '2027-01-05', null);
+  var exD = S().data['2027-01-05'].extra;
+  ok(exD.length === 1 && exD[0].start === '09:00' && exD[0].end === '18:00' && exD[0].mode === 'time', '비번일 주간 프리셋 저장');
+  ok(window.ShiftCalc.extraSpec(exD[0]).minutes === 540, '주간 프리셋 = 540분(9시간)');
+  has(E('toast'), '추가근무를 저장했습니다', '주간 프리셋 저장 토스트');
+  has(E('modalBody'), '09:00~18:00', '저장 후 목록에 09:00~18:00');
+  has(E('modalBody'), '540분', '저장 후 목록에 540분');
+
+  // 주간 → 야간으로 이어 누르면 메모가 “주간 추가근무” → “야간 추가근무”로 바뀜
+  App.showExtraForm('2027-01-05');
+  ok(E('exMemo').value === '', '새 추가근무 폼 메모는 빈값');
+  App.setExtraMode('minutes');
+  App.applyExtraPreset('day');
+  ok(E('exMemo').value === '주간 추가근무', '주간 버튼 → 메모 “주간 추가근무”');
+  App.applyExtraPreset('night');
+  ok(E('exMode').value === 'time' && E('exRange').hidden === false, '야간 버튼도 시간대 모드 유지');
+  ok(E('exStart').value === '18:00' && E('exEnd').value === '09:00', '야간 버튼 → 18:00~09:00 입력');
+  ok(E('exMemo').value === '야간 추가근무', '야간 버튼 → 메모 “주간 추가근무”에서 “야간 추가근무”로');
+  has(E('toast'), '야간 15시간(18:00~09:00)을 채웠습니다', '야간 버튼 토스트');
+  App.saveExtra(evt(), '2027-01-05', null);
+  exD = S().data['2027-01-05'].extra;
+  ok(exD.length === 2 && exD[1].start === '18:00' && exD[1].end === '09:00' && exD[1].memo === '야간 추가근무', '비번일 야간 프리셋 저장');
+  ok(window.ShiftCalc.extraSpec(exD[1]).minutes === 900, '야간 프리셋 = 900분(15시간)');
+  has(E('modalBody'), '18:00~09:00', '저장 후 목록에 18:00~09:00');
+  has(E('modalBody'), '900분', '저장 후 목록에 900분');
+  has(E('modalBody'), '야간 추가근무', '저장 후 목록에 “야간 추가근무” 메모');
+
+  // 사용자가 직접 쓴 메모는 프리셋을 눌러도 그대로 유지
+  App.showExtraForm('2027-01-05');
+  E('exMemo').value = '재난망 대응';
+  App.applyExtraPreset('day');
+  ok(E('exMemo').value === '재난망 대응', '직접 쓴 메모는 주간 프리셋으로 덮지 않음');
+  App.applyExtraPreset('night');
+  ok(E('exMemo').value === '재난망 대응', '직접 쓴 메모는 야간 프리셋으로 덮지 않음');
+
+  // 정리 — 01-05 추가근무 삭제
+  App.openDay('2027-01-05');
+  App.deleteExtra('2027-01-05', S().data['2027-01-05'].extra[0].id);
+  answerAsk(true);
+  App.deleteExtra('2027-01-05', S().data['2027-01-05'].extra[0].id);
+  answerAsk(true);
+  ok(!(S().data['2027-01-05'] && S().data['2027-01-05'].extra), '빠른 선택 정리 — 01-05 추가근무 삭제');
+
+  // 주간 근무일(01-07): 야간(15시간) 프리셋은 겹치지 않아 저장 성공, 주간(9시간) 프리셋은 기존 겹침 안내로 거부
+  App.openDay('2027-01-07');
+  App.showExtraForm('2027-01-07');
+  App.applyExtraPreset('night');
+  App.saveExtra(evt(), '2027-01-07', null);
+  var exW = S().data['2027-01-07'].extra;
+  ok(exW && exW.length === 1 && exW[0].start === '18:00' && exW[0].end === '09:00', '주간 근무일에도 야간 프리셋 저장(겹침 없음)');
+  ok(window.ShiftCalc.extraSpec(exW[0]).minutes === 900, '주간 근무일 야간 프리셋 = 900분');
+  has(E('toast'), '추가근무를 저장했습니다', '주간 근무일 야간 프리셋 저장 토스트');
+  has(E('modalBody'), '900분', '주간 근무일 상세에 900분 표시');
+  App.showExtraForm('2027-01-07');
+  App.applyExtraPreset('day');
+  App.saveExtra(evt(), '2027-01-07', null);
+  ok(S().data['2027-01-07'].extra.length === 1, '주간 근무일에 주간 프리셋은 겹침으로 저장 거부');
+  has(E('toast'), '겹치지 않게', '주간 프리셋 겹침 거부 토스트');
+  App.deleteExtra('2027-01-07', S().data['2027-01-07'].extra[0].id);
+  answerAsk(true);
+  ok(!(S().data['2027-01-07'] && S().data['2027-01-07'].extra), '빠른 선택 정리 — 01-07 추가근무 삭제');
+
   console.log('\n================================================');
   console.log('UI 통과 ' + passed + '건' + (failed ? ', 실패 ' + failed + '건' : ''));
   if (failed) { console.log('실패 목록:'); failures.forEach(function (f) { console.log('  - ' + f); }); }
