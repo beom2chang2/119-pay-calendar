@@ -24,7 +24,13 @@
     var el = {
       id: id || '', tag: 'div', _html: '', _text: '', hidden: false, open: false, disabled: false, checked: false,
       value: '', options: [], scrollTop: 0,
-      style: { setProperty: function () {}, cssText: '' },
+      style: {
+        _props: {},
+        setProperty: function (k, v) { this._props[k] = String(v); },
+        getPropertyValue: function (k) { return Object.prototype.hasOwnProperty.call(this._props, k) ? this._props[k] : ''; },
+        removeProperty: function (k) { delete this._props[k]; },
+        cssText: ''
+      },
       _attrs: {}, _listeners: {},
       classList: {
         _s: {},

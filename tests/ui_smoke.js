@@ -64,9 +64,9 @@
   has(cellOf('2027-01-03'), '<span class="cp cp-t1">센1팀</span>', '센1팀 글자색 클래스 cp-t1');
   has(cellOf('2027-01-01'), '<span class="cp cp-t2">센2팀</span>', '센2팀 글자색 클래스 cp-t2');
   ok(!/<span class="cp">/.test(E('calGrid')._html), '상황실 보기의 센터 당직 팀은 모두 cp-t 클래스를 가짐');
-  has(E('legend'), 'background:var(--cp-t1)"></i>센1팀', '상황실 범례에 센1팀 색 힌트');
-  has(E('legend'), 'background:var(--cp-t2)"></i>센2팀', '상황실 범례에 센2팀 색 힌트');
-  has(E('legend'), 'background:var(--cp-t3)"></i>센3팀', '상황실 범례에 센3팀 색 힌트');
+  has(E('legend'), '<span class="cp-lg cp-t1">센1팀</span>', '상황실 범례에 센1팀 글자색');
+  has(E('legend'), '<span class="cp-lg cp-t2">센2팀</span>', '상황실 범례에 센2팀 글자색');
+  has(E('legend'), '<span class="cp-lg cp-t3">센3팀</span>', '상황실 범례에 센3팀 글자색');
   has(cellOf('2027-01-01'), '>신정<', '01-01 신정 공휴일 이름 표시');
   var sum1 = noComma(E('summarySection')._html);
   has(sum1, '538370', '1월 전체 수당 538,370원');
@@ -74,7 +74,7 @@
   has(sum1, '303450', '휴일수당 303,450원');
   has(sum1, '20일', '기본근무일수 20일');
   has(sum1, '3일', '휴일근무 3일');
-  has(E('summarySection'), 'count-box duty"><div class="n">1일</div><div class="t">당직</div>', '근무일수 요약에 당직 1일 카드(2027-01 1팀 전환기 당직 01-03)');
+  has(E('summarySection'), 'count-box duty"><div class="n">1일</div><div class="t"><i class="cs" style="background:#F08C87"></i>당직</div>', '근무일수 요약에 당직 1일 카드(2027-01 1팀 전환기 당직 01-03, 당직 색 스와치)');
   hasNot(E('summarySection'), '기준 대비', '초과근무 0분인 달에는 부족 시간 안내 없음');
   has(E('summarySection'), '초과근무 인정', '초과근무 인정 줄');
   has(E('summarySection'), '참고용', '면책 안내');
@@ -201,7 +201,7 @@
   hasNot(cellOf('2027-01-02'), '>주간<', '내근 토요일에 주간 배지 없음');
   has(cellOf('2027-01-05'), 'aria-label="2027-01-05 주간 · 내근 기록 없음 상세"', '내근 평일 aria-label에 주간');
   has(cellOf('2027-01-02'), 'aria-label="2027-01-02 휴무 · 내근 기록 없음 상세"', '내근 토요일 aria-label에 휴무');
-  has(E('legend'), '</i>주간</span>', '내근 범례에 주간 스와치');
+  has(E('legend'), '<span class="badge lg-badge c-day">주간</span>', '내근 범례에 주간 배지');
   has(E('legend'), '초과근무 기록', '내근 범례에 초과근무 기록 스와치');
   hasNot(E('legend'), '센1팀', '내근 범례에는 센터 팀 색 힌트 없음');
   // 평일 상세 모달 — 주간 배지·시간·내근 근무자
@@ -254,7 +254,7 @@
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
   has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', '상황실 복귀 후 1팀 01-07 주간');
   has(cellOf('2027-01-05'), '<span class="cp cp-t3">센3팀</span>', '상황실 복귀 후 센3팀 색 클래스 복귀');
-  has(E('legend'), 'background:var(--cp-t1)"></i>센1팀', '상황실 복귀 후 범례에 센1팀 색 힌트');
+  has(E('legend'), '<span class="cp-lg cp-t1">센1팀</span>', '상황실 복귀 후 범례에 센1팀 글자색');
 
   console.log('\n■ UI 6. 일정 · 반복(매주) · 근무 겹침');
   App.jumpMonth(2027, 1);
@@ -309,7 +309,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v17', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v18', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -331,11 +331,15 @@
   App.addRateYear();
   ok(!!S().settings.rates['2028'] && S().settings.rateYear === 2028, '새 연도 단가표 추가');
   App.changeRateYearView('2027');
-  E('col_day').value = '#0ea5e9'; E('setGrant').value = '25'; E('setJoint').value = '30';
+  E('col_day').value = '#0ea5e9';
+  App.setShiftColor('day', E('col_day').value);
+  E('setGrant').value = '25'; E('setJoint').value = '30';
   App.saveDisplaySettings(evt());
-  ok(S().settings.colors.day === '#0ea5e9' && S().settings.annualGrant === 25, '색상·연차 저장');
+  ok(S().settings.colors.day === '#0ea5e9' && S().settings.annualGrant === 25, '근무 색상·연차 저장');
+  ok(document.documentElement.style.getPropertyValue('--c-day') === '#0ea5e9', '근무 색상 즉시 :root --c-day 적용');
+  ok(document.documentElement.style.getPropertyValue('--c-day-ink') === '#000000', '밝은 배경(#0ea5e9) → 글자색 자동 검정(대비 확보)');
   App.resetColors();
-  ok(S().settings.colors.day === '#3B82F6', '색상 기본값 되돌리기 — 현재 테마(clean) 기본색 #3B82F6');
+  ok(S().settings.colors.day === '#F6C76A', '근무 색상 기본값 되돌리기 — 주간 #F6C76A');
   E('hDate').value = '2027-01-05'; E('hName').value = '임시휴일';
   App.addExtraHoliday(evt());
   ok(S().settings.extraHolidays['2027-01-05'] === '임시휴일', '추가 공휴일 등록');
@@ -418,68 +422,85 @@
   if (typeof __drainJobs === 'function') __drainJobs();
   E('modalClose')._listeners.click[0]();
 
-  console.log('\n■ UI 7-4. 화면 테마 8종 — 화면·저장·근무 색상 연동');
+  console.log('\n■ UI 7-4. 화면 테마 4종(v18) — 실제 달력 모양 미니 미리보기 카드 · 화면·저장 · 색상 유지');
   E('btnSettings')._listeners.click[0]();
   has(E('modalBody'), '화면 테마', '설정 맨 위에 화면 테마 블록');
-  has(E('modalBody'), '클린 블루', '테마 1 — 클린 블루');
-  has(E('modalBody'), '119 코랄레드', '테마 2 — 119 코랄레드');
-  has(E('modalBody'), '파스텔 스카이', '테마 3 — 파스텔 스카이');
-  has(E('modalBody'), '파스텔 핑크', '테마 4 — 파스텔 핑크');
-  has(E('modalBody'), '파스텔 피치', '테마 5 — 파스텔 피치');
-  has(E('modalBody'), '파스텔 민트', '테마 6 — 파스텔 민트');
-  has(E('modalBody'), '파스텔 라벤더', '테마 7 — 파스텔 라벤더');
-  has(E('modalBody'), '클래식 블루', '테마 8 — 클래식 블루');
-  ['clean', 'fire', 'pastel', 'coral', 'peach', 'mint', 'lavender', 'classic'].forEach(function (k) {
+  has(E('modalBody'), '미드나잇 차콜', '테마 1 — 미드나잇 차콜');
+  has(E('modalBody'), '딥 포레스트', '테마 2 — 딥 포레스트');
+  has(E('modalBody'), '소프트 아이보리', '테마 3 — 소프트 아이보리');
+  has(E('modalBody'), '클린 화이트', '테마 4 — 클린 화이트');
+  ['charcoal', 'forest', 'ivory', 'white'].forEach(function (k) {
     has(E('modalBody'), "App.setTheme('" + k + "')", '테마 카드 → setTheme(' + k + ')');
-    has(E('modalBody'), 'data-theme-key="' + k + '"', '테마 스와치 카드 ' + k);
+    has(E('modalBody'), 'data-theme-key="' + k + '"', '테마 카드 ' + k);
+    has(E('modalBody'), 'data-theme="' + k + '"', '테마 미니 미리보기 ' + k);
   });
   var themeHtml = txt(E('modalBody'));
-  ok(themeHtml.split('data-theme-key=').length - 1 === 8, '테마 스와치 카드 8개(2열 × 4행)');
-  has(E('modalBody'), '테마 변경 시 근무 색상', '테마 변경 시 근무 색상 변경 안내');
-  ok(typeof App.setTheme === 'function', 'App.setTheme 공개');
-  ok(document.documentElement.getAttribute('data-theme') === 'clean', '기본 테마 clean이 html에 적용');
-  ok(S().settings.theme === 'clean', '기본 테마 clean 저장');
-
-  App.setTheme('fire');
-  ok(document.documentElement.getAttribute('data-theme') === 'fire', 'setTheme(fire) → data-theme=fire');
-  ok(S().settings.theme === 'fire', 'setTheme(fire) → localStorage 저장');
-  ok(S().settings.colors.day === '#F59E0B' && S().settings.colors.duty === '#F0525E', 'setTheme(fire) → 근무 색상도 코랄레드 팔레트');
-  has(E('toast'), '119 코랄레드 테마로 바꿨습니다', '테마 변경 토스트');
-  has(E('modalBody'), '지금 테마: <b>119 코랄레드</b>', '설정에 지금 테마 표시');
+  ok(themeHtml.split('data-theme-key=').length - 1 === 4, '테마 카드 4개');
+  ok(themeHtml.split('class="tm-row"').length - 1 === 4, '테마 카드마다 미니 달력 미리보기 1개');
+  has(E('modalBody'), 'tm-b tm-day">주간', '미니 미리보기에 주간 배지');
+  has(E('modalBody'), 'tm-b tm-night">야간', '미니 미리보기에 야간 배지');
+  has(E('modalBody'), 'tm-b tm-duty">당직', '미니 미리보기에 당직 배지');
+  has(E('modalBody'), '<span class="tm-cell tm-weekend tm-sun">', '미니 미리보기 일요일(주말) 칸');
+  has(E('modalBody'), '<span class="tm-cell tm-weekend tm-sat">', '미니 미리보기 토요일(주말) 칸');
+  has(E('modalBody'), '<span class="tm-cp tm-t1">센1팀</span>', '미니 미리보기 센1팀 글자');
+  has(E('modalBody'), '지금 테마: <b>미드나잇 차콜</b>', '설정에 지금 테마 표시');
   has(E('modalBody'), 'theme-card on', '선택된 테마 카드 강조');
-
-  App.setTheme('pastel');
-  ok(document.documentElement.getAttribute('data-theme') === 'pastel', 'setTheme(pastel) → data-theme=pastel');
-  ok(S().settings.colors.day === '#4A90E2' && S().settings.colors.leave === '#22B573', 'setTheme(pastel) → 스카이 파스텔 팔레트');
-  App.setTheme('coral');
-  ok(document.documentElement.getAttribute('data-theme') === 'coral' && S().settings.theme === 'coral', 'setTheme(coral) → 파스텔 핑크 적용·저장');
-  App.setTheme('peach');
-  ok(document.documentElement.getAttribute('data-theme') === 'peach' && S().settings.theme === 'peach', 'setTheme(peach) → 파스텔 피치 적용·저장');
-  App.setTheme('mint');
-  ok(document.documentElement.getAttribute('data-theme') === 'mint' && S().settings.colors.duty === '#F5A64C', 'setTheme(mint) → 파스텔 민트 적용·저장');
-  App.setTheme('lavender');
-  ok(document.documentElement.getAttribute('data-theme') === 'lavender' && S().settings.theme === 'lavender', 'setTheme(lavender) → 파스텔 라벤더 적용·저장');
-  App.setTheme('classic');
-  ok(document.documentElement.getAttribute('data-theme') === 'classic', 'setTheme(classic) → data-theme=classic');
-  ok(S().settings.colors.day === '#2563EB', 'setTheme(classic) → 기존 근무 색상');
-  has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', 'classic 테마에서도 달력 배지 정상');
-
+  has(E('modalBody'), '화면 테마를 바꿔도 직접 설정한 근무 색상과 팀 색상은 그대로 유지', '테마 변경 시 색상 유지 안내');
+  has(E('modalBody'), '근무 색상', '근무 색상 설정 블록');
+  has(E('modalBody'), '출동대원 근무팀 색상', '출동대원 근무팀 색상 설정 블록');
+  ok(typeof App.setTheme === 'function', 'App.setTheme 공개');
+  ok(typeof App.setShiftColor === 'function' && typeof App.setTeamColor === 'function', 'App.setShiftColor·setTeamColor 공개');
+  ok(typeof App.resetTeamColors === 'function' && typeof App.resetAllColors === 'function', '팀 색상·전체 색상 복원 공개');
+  ok(document.documentElement.getAttribute('data-theme') === 'charcoal', '기본 테마 charcoal이 html에 적용');
+  ok(S().settings.theme === 'charcoal', '기본 테마 charcoal 저장');
+  ok(S().settings.colors.day === '#F6C76A' && S().settings.colors.night === '#A9A0F5' && S().settings.colors.duty === '#F08C87' && S().settings.colors.leave === '#92CAA0' && S().settings.colors.standby === '#80CAD2', '기본 근무 색상 5종(골드·라벤더·코랄·그린·청록)');
+  // 화면 테마를 바꿔도 근무 색상·팀 색상 커스텀은 유지된다
+  App.setShiftColor('day', '#F7D08A');
+  App.setTeamColor(1, '#112233');
+  ok(S().settings.colors.day === '#F7D08A' && S().settings.teamColors.t1 === '#112233', '근무·팀 색상 직접 설정 저장');
+  App.setTheme('forest');
+  ok(document.documentElement.getAttribute('data-theme') === 'forest', 'setTheme(forest) → data-theme=forest');
+  ok(S().settings.theme === 'forest', 'setTheme(forest) → localStorage 저장');
+  ok(S().settings.colors.day === '#F7D08A' && S().settings.teamColors.t1 === '#112233', '테마 변경 후에도 사용자가 바꾼 근무·팀 색상 유지');
+  has(E('toast'), '딥 포레스트 테마로 바꿨습니다', '테마 변경 토스트');
+  has(E('modalBody'), '지금 테마: <b>딥 포레스트</b>', '설정에 지금 테마 표시(딥 포레스트)');
+  has(E('modalBody'), 'theme-card on', '선택된 테마 카드 강조');
+  App.setTheme('ivory');
+  ok(document.documentElement.getAttribute('data-theme') === 'ivory' && S().settings.theme === 'ivory', 'setTheme(ivory) → 소프트 아이보리 적용·저장');
+  ok(document.documentElement.style.getPropertyValue('--cp-t1') === '#112233', '직접 바꾼 팀 색상(:root --cp-t1) 유지');
+  App.setTheme('white');
+  ok(document.documentElement.getAttribute('data-theme') === 'white' && S().settings.theme === 'white', 'setTheme(white) → 클린 화이트 적용·저장');
+  has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', 'white 테마에서도 달력 배지 정상');
+  has(E('legend'), '<span class="badge lg-badge c-day">주간</span>', '범례 주간 배지는 달력과 같은 --c-day 배지');
   // 잘못된 값은 무시 — 직전 테마 유지
   App.setTheme('neon');
-  ok(document.documentElement.getAttribute('data-theme') === 'classic', '목록에 없는 테마는 무시');
-  ok(S().settings.theme === 'classic', '목록에 없는 테마는 저장되지 않음');
-
-  // 예전 저장값 호환 — 저장된 clean/fire/pastel/classic 테마는 그대로 유지
+  ok(document.documentElement.getAttribute('data-theme') === 'white', '목록에 없는 테마는 무시');
+  ok(S().settings.theme === 'white', '목록에 없는 테마는 저장되지 않음');
+  // 기본 색상 복원 — 근무 색상만 / 팀 색상만 구분해서
+  App.resetColors();
+  ok(S().settings.colors.day === '#F6C76A', 'resetColors — 근무 색상만 기본값으로');
+  ok(S().settings.teamColors.t1 === '#112233', 'resetColors 후에도 팀 색상 커스텀 유지');
+  App.resetTeamColors();
+  ok(!S().settings.teamColors || !S().settings.teamColors.t1, 'resetTeamColors — 팀 색상만 기본값으로');
+  ok(document.documentElement.style.getPropertyValue('--cp-t1') === '', '팀 색상 기본값이면 :root 인라인 --cp-t1 없음(테마 CSS 기본값 사용)');
+  ok(S().settings.colors.day === '#F6C76A', 'resetTeamColors 후에도 근무 색상 기본값 유지');
+  // 예전 저장값 호환 — 구 테마 id(pastel) + 그 테마 기본 팔레트 → charcoal + 새 기본 근무 색
   var legacyThemeState = JSON.parse(JSON.stringify(S()));
   legacyThemeState.settings.theme = 'pastel';
+  legacyThemeState.settings.colors = { day: '#4A90E2', night: '#475569', duty: '#F5A64C', leave: '#22B573', standby: '#14B8A6' };
   E('importFile')._listeners.change[0]({ target: { files: [{ _state: legacyThemeState }] } });
   answerAsk(true);
-  ok(S().settings.theme === 'pastel' && document.documentElement.getAttribute('data-theme') === 'pastel', '예전 저장값(pastel) 그대로 불러오기·적용');
-  App.resetColors();
-  ok(S().settings.colors.day === '#4A90E2' && S().settings.colors.duty === '#F5A64C', '색상 기본값 되돌리기 — 현재 테마(pastel) 기본색');
-
-  App.setTheme('clean');
-  ok(S().settings.theme === 'clean' && document.documentElement.getAttribute('data-theme') === 'clean', 'clean으로 복귀');
+  ok(S().settings.theme === 'charcoal' && document.documentElement.getAttribute('data-theme') === 'charcoal', '예전 테마 id(pastel) → 기본 테마 charcoal');
+  ok(S().settings.colors.day === '#F6C76A' && S().settings.colors.duty === '#F08C87', '예전 기본 팔레트(pastel) → 새 기본 근무 색상');
+  // 직접 바꾼 색이 있는 구 테마 사용자는 색을 보존하고 테마만 charcoal로
+  var legacyCustom = JSON.parse(JSON.stringify(S()));
+  legacyCustom.settings.theme = 'fire';
+  legacyCustom.settings.colors = { day: '#123456', night: '#334155', duty: '#F0525E', leave: '#10B981', standby: '#06B6D4' };
+  E('importFile')._listeners.change[0]({ target: { files: [{ _state: legacyCustom }] } });
+  answerAsk(true);
+  ok(S().settings.theme === 'charcoal' && S().settings.colors.day === '#123456', '구 테마(fire) 사용자 — 테마만 charcoal, 직접 바꾼 색(#123456)은 보존');
+  App.setTheme('charcoal');
+  ok(S().settings.theme === 'charcoal' && document.documentElement.getAttribute('data-theme') === 'charcoal', 'charcoal로 복귀');
   E('modalClose')._listeners.click[0]();
 
   console.log('\n■ UI 8. 전체 초기화(2단계 인앱 확인)');
@@ -872,7 +893,7 @@
   ok(isBlankBadge(cellOf('2027-01-05')), '당비비비 1팀 01-05(기준일) 비번');
   has(cellOf('2027-01-05'), '<span class="cp cp-t3">센3팀</span>', '4조 보기 상대팀(3조) 글자색 클래스 cp-t3 유지');
   has(cellOf('2027-01-03'), '<span class="cp cp-t1">센1팀</span>', '4조 보기 상대팀(3조) 글자색 클래스 cp-t1 유지');
-  has(E('legend'), 'background:var(--cp-t1)"></i>센1팀', '당비비비에서도 4조 범례 3조 팀 색 유지');
+  has(E('legend'), '<span class="cp-lg cp-t1">센1팀</span>', '당비비비에서도 4조 범례 3조 팀 색 유지');
   var cellsDbbb = cellsOf();
   ok(cellsDbbb.length === 31, '당비비비 1월 달력 칸 31개');
   var dutyDbbb = 0, alignedDbbb = 0;
@@ -991,15 +1012,15 @@
   has(E('summarySection'), '초과수당 시작까지 17시간 0분 추가근무 필요', '추가근무 필요 시간 안내');
   has(E('summarySection'), '0시간 (기준 대비 1020분 부족)', '초과근무 인정 줄은 부족 분을 안내');
   has(E('summarySection'), '<div class="label">초과근무수당</div><div class="value">0원</div>', '초과근무수당은 0원 유지');
-  has(E('summarySection'), 'count-box duty"><div class="n">0일</div><div class="t">당직</div>', '당직이 없는 달에도 당직 0일 카드 표시');
+  has(E('summarySection'), 'count-box duty"><div class="n">0일</div><div class="t"><i class="cs" style="background:#F08C87"></i>당직</div>', '당직이 없는 달에도 당직 0일 카드 표시');
   // 2027년 4월 4조 1팀: 초과근무 +480분 → 부족 안내 없음, 기존 표시 유지
   App.setTeam(1);
   hasNot(E('summarySection'), 'ot-deficit', '초과근무가 양수인 달에는 부족 안내 없음');
   has(E('summarySection'), '8시간 (480분)', '초과근무 인정 기존 표시 유지(4월 1팀)');
-  has(E('summarySection'), 'count-box duty"><div class="n">0일</div><div class="t">당직</div>', '4조 주야비휴 달의 당직 0일 카드');
+  has(E('summarySection'), 'count-box duty"><div class="n">0일</div><div class="t"><i class="cs" style="background:#F08C87"></i>당직</div>', '4조 주야비휴 달의 당직 0일 카드');
   // 3조 1팀 1월: 당직 10일
   switchTab('center'); App.setTeam(1); App.jumpMonth(2027, 1);
-  has(E('summarySection'), 'count-box duty"><div class="n">10일</div><div class="t">당직</div>', '3조 1팀 1월 당직 10일 카드');
+  has(E('summarySection'), 'count-box duty"><div class="n">10일</div><div class="t"><i class="cs" style="background:#F08C87"></i>당직</div>', '3조 1팀 1월 당직 10일 카드');
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
 
   console.log('\n■ UI 15. v15 — 시간 계산 (분) 라벨 정리 (기본근무시간 기준 ↔ 교대근무)');
@@ -1087,64 +1108,89 @@
   // 화면 복귀 — 4조 1팀 2027년 1월
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
 
-  console.log('\n■ UI 17. v17 — 주간·야간 색 구분 강화(8종 테마) · 예전 야간 기본색 이동');
-  function themeCardV17(k) {
+  console.log('\n■ UI 17. v18 — 업무용 UI/UX 개편(4종 테마 · 근무/팀 색상 · 달력 클래스)');
+  function themeCardV18(k) {
     var html = txt(E('modalBody'));
     var i = html.indexOf('data-theme-key="' + k + '"');
     if (i < 0) return '';
     return html.slice(html.lastIndexOf('<button', i), html.indexOf('</button>', i));
   }
-  var v17Themes = [
-    ['clean', '#3B82F6', '#334155'],
-    ['fire', '#F59E0B', '#312E81'],
-    ['pastel', '#4A90E2', '#475569'],
-    ['coral', '#4A90E2', '#475569'],
-    ['peach', '#4A90E2', '#475569'],
-    ['mint', '#3B9BE8', '#475569'],
-    ['lavender', '#4A90E2', '#475569'],
-    ['classic', '#2563EB', '#334155']
-  ];
   E('btnSettings')._listeners.click[0]();
-  v17Themes.forEach(function (t) {
-    var k = t[0], day = t[1], night = t[2];
-    App.setTheme(k);
-    ok(document.documentElement.getAttribute('data-theme') === k, 'v17 ' + k + ' 테마 적용');
-    ok(S().settings.colors.day === day && S().settings.colors.night === night, 'v17 ' + k + ' 주간 ' + day + ' / 야간 ' + night + ' (연보라 아님)');
-    has(themeCardV17(k), '<i style="background:' + day + '"></i><i style="background:' + night + '"></i></span>', 'v17 ' + k + ' 카드 점 3번째=주간·4번째=야간');
-    has(E('legend'), '<i class="sw" style="background:' + day + '"></i>주간', 'v17 ' + k + ' 범례 주간 스와치');
-    has(E('legend'), '<i class="sw" style="background:' + night + '"></i>야간', 'v17 ' + k + ' 범례 야간 스와치');
-  });
-  App.setTheme('clean');
-  has(E('modalBody'), '카드의 점 세 번째·네 번째가 그 테마의 주간·야간 색이에요.', 'v17 테마 카드 점 안내 문구');
-  ok(window.ShiftCalc.DEFAULT_COLORS.night === '#334155' && window.ShiftCalc.DEFAULT_COLORS.day === '#2563eb', 'v17 calc.js DEFAULT_COLORS 야간 #334155');
-  // 예전 저장값(연보라·인디고 야간 기본색) → 현재 테마의 새 야간 색으로 자동 이동
-  var v17Legacy = [
-    ['clean', '#7C6FF6', '#334155'],
-    ['fire', '#6366F1', '#312E81'],
-    ['pastel', '#7C6FF6', '#475569'],
-    ['coral', '#8B6FE8', '#475569'],
-    ['peach', '#8B6FE8', '#475569'],
-    ['mint', '#7C6FF6', '#475569'],
-    ['lavender', '#8A74E8', '#475569'],
-    ['classic', '#7C3AED', '#334155']
+  App.setTheme('charcoal');
+  App.resetAllColors();
+  var v18Themes = [
+    ['charcoal', '미드나잇 차콜', '다크', '#8299B5', '#80A99A', '#BAA18D'],
+    ['forest', '딥 포레스트', '다크', '#8299B5', '#80A99A', '#BAA18D'],
+    ['ivory', '소프트 아이보리', '라이트', '#58758E', '#577D69', '#94724D'],
+    ['white', '클린 화이트', '라이트', '#58758E', '#577D69', '#94724D']
   ];
-  v17Legacy.forEach(function (row) {
-    var st = JSON.parse(JSON.stringify(S()));
-    st.settings.theme = row[0];
-    st.settings.colors = { day: '#4A90E2', night: row[1], duty: '#F5A64C', leave: '#22B573', standby: '#14B8A6' };
-    E('importFile')._listeners.change[0]({ target: { files: [{ _state: st }] } });
-    answerAsk(true);
-    ok(S().settings.theme === row[0] && S().settings.colors.night === row[2], 'v17 예전 야간 기본색 ' + row[1] + ' (' + row[0] + ') → ' + row[2] + ' 자동 이동');
+  v18Themes.forEach(function (t) {
+    var k = t[0], nm = t[1];
+    App.setTheme(k);
+    ok(document.documentElement.getAttribute('data-theme') === k, 'v18 ' + k + ' 테마 적용');
+    ok(S().settings.theme === k, 'v18 ' + k + ' 저장');
+    has(E('modalBody'), nm, 'v18 테마 이름 ' + nm);
+    var card = themeCardV18(k);
+    has(card, 'data-theme="' + k + '"', 'v18 ' + k + ' 카드에 data-theme 미니 미리보기');
+    has(card, t[2], 'v18 ' + k + ' 카드에 다크/라이트 표기 ' + t[2]);
+    has(card, '--cp-t1:' + t[3], 'v18 ' + k + ' 미니 팀 색 1팀 기본 ' + t[3]);
+    has(card, '--cp-t2:' + t[4], 'v18 ' + k + ' 미니 팀 색 2팀 기본 ' + t[4]);
+    has(card, '--cp-t3:' + t[5], 'v18 ' + k + ' 미니 팀 색 3팀 기본 ' + t[5]);
+    ok(S().settings.colors.day === '#F6C76A' && S().settings.colors.night === '#A9A0F5' && S().settings.colors.duty === '#F08C87' && S().settings.colors.leave === '#92CAA0' && S().settings.colors.standby === '#80CAD2', 'v18 ' + k + ' 테마 변경이 기본 근무 색상을 바꾸지 않음');
   });
-  // 사용자가 직접 고른 야간 색은 그대로 유지
-  var stCustomNight = JSON.parse(JSON.stringify(S()));
-  stCustomNight.settings.theme = 'clean';
-  stCustomNight.settings.colors = { day: '#3B82F6', night: '#1E40AF', duty: '#FB8A3C', leave: '#22B573', standby: '#14B8A6' };
-  E('importFile')._listeners.change[0]({ target: { files: [{ _state: stCustomNight }] } });
-  answerAsk(true);
-  ok(S().settings.colors.night === '#1E40AF', 'v17 사용자가 직접 고른 야간 색(#1E40AF)은 유지');
-  App.setTheme('clean');
-  ok(S().settings.colors.night === '#334155' && S().settings.colors.day === '#3B82F6', 'v17 clean 테마 복귀 — 주간 #3B82F6 / 야간 #334155');
+  // :root 근무 색상 변수(배경+글자) — 테마와 독립
+  ok(document.documentElement.style.getPropertyValue('--c-day') === '#F6C76A' && document.documentElement.style.getPropertyValue('--c-day-ink') === '#342405', 'v18 --c-day #F6C76A / 글자 #342405');
+  ok(document.documentElement.style.getPropertyValue('--c-night') === '#A9A0F5' && document.documentElement.style.getPropertyValue('--c-night-ink') === '#251951', 'v18 --c-night #A9A0F5 / 글자 #251951');
+  ok(document.documentElement.style.getPropertyValue('--c-duty') === '#F08C87' && document.documentElement.style.getPropertyValue('--c-duty-ink') === '#471A20', 'v18 --c-duty #F08C87 / 글자 #471A20');
+  ok(document.documentElement.style.getPropertyValue('--c-leave') === '#92CAA0' && document.documentElement.style.getPropertyValue('--c-leave-ink') === '#193D25', 'v18 --c-leave #92CAA0 / 글자 #193D25');
+  ok(document.documentElement.style.getPropertyValue('--c-standby') === '#80CAD2' && document.documentElement.style.getPropertyValue('--c-standby-ink') === '#17404A', 'v18 --c-standby #80CAD2 / 글자 #17404A');
+  // 근무 색상 실시간 변경 — 배경 밝기에 따라 글자색 자동(대비 확보)
+  App.setShiftColor('day', '#FFF8D6');
+  ok(S().settings.colors.day === '#FFF8D6' && document.documentElement.style.getPropertyValue('--c-day-ink') === '#000000', 'v18 밝은 주간 배경(#FFF8D6) → 자동 검정 글자');
+  App.setShiftColor('night', '#1E1B4B');
+  ok(document.documentElement.style.getPropertyValue('--c-night-ink') === '#FFFFFF', 'v18 어두운 야간 배경(#1E1B4B) → 자동 흰 글자');
+  App.setShiftColor('duty', '#F0F0F0');
+  ok(document.documentElement.style.getPropertyValue('--c-duty-ink') === '#000000', 'v18 밝은 당직 배경(#F0F0F0) → 자동 검정 글자');
+  ok(S().settings.colors.day === '#FFF8D6' && S().settings.colors.night === '#1E1B4B', 'v18 근무 색상 자동 저장');
+  App.setShiftColor('day', 'not-a-color');
+  ok(S().settings.colors.day === '#FFF8D6', 'v18 잘못된 색상 값은 무시');
+  // 범례·달력 배지는 같은 CSS 변수(--c-*)를 쓰는 배지라 표시 색이 항상 일치
+  App.resetAllColors();
+  has(E('legend'), '<span class="badge lg-badge c-day">주간</span>', 'v18 범례 주간 배지 c-day');
+  has(E('legend'), '<span class="badge lg-badge c-night">야간</span>', 'v18 범례 야간 배지 c-night');
+  has(E('legend'), '<span class="badge lg-badge c-duty">당직</span>', 'v18 범례 당직 배지 c-duty');
+  has(E('legend'), '<span class="badge lg-badge c-leave">복무·휴가</span>', 'v18 범례 복무·휴가 배지 c-leave');
+  has(E('legend'), '<span class="badge lg-badge c-standby">대기·추가</span>', 'v18 범례 대기·추가 배지 c-standby');
+  ok(cellOf('2027-01-07').indexOf('<span class="badge shift-주">주간</span>') >= 0 && cellOf('2027-01-07').indexOf('shift-empty') < 0, 'v18 달력 주간 배지 텍스트 포함(색+글자)');
+  // 설정 — 근무 색상·팀 색상 UI
+  has(E('modalBody'), 'id="shiftColorPreview"', 'v18 근무 색상 실시간 미리보기');
+  has(E('modalBody'), 'id="teamColorPreview"', 'v18 팀 색상 실시간 미리보기');
+  has(E('modalBody'), "App.setShiftColor('day', this.value)", 'v18 근무 색상 입력 oninput → setShiftColor');
+  has(E('modalBody'), "App.setShiftColor('night', this.value)", 'v18 야간 색상 입력 oninput');
+  has(E('modalBody'), 'App.setTeamColor(1, this.value)', 'v18 팀 색상 입력 oninput → setTeamColor');
+  has(E('modalBody'), 'App.resetColors()', 'v18 근무 색상 기본값 버튼');
+  has(E('modalBody'), 'App.resetTeamColors()', 'v18 팀 색상 기본값 버튼');
+  has(E('modalBody'), 'App.resetAllColors()', 'v18 근무·팀 색상 모두 기본값 버튼');
+  ['주간근무', '야간근무', '당직근무', '복무·휴가', '대기·추가근무'].forEach(function (lb) { has(E('modalBody'), lb, 'v18 근무 색상 항목 ' + lb); });
+  ['센터 1팀', '센터 2팀', '센터 3팀'].forEach(function (lb) { has(E('modalBody'), lb, 'v18 팀 색상 항목 ' + lb); });
+  // 팀 색상 실시간 변경
+  App.setTeamColor(2, '#AA5500');
+  ok(S().settings.teamColors.t2 === '#AA5500' && document.documentElement.style.getPropertyValue('--cp-t2') === '#AA5500', 'v18 팀 색상 즉시 :root --cp-t2 적용·저장');
+  ok(document.documentElement.style.getPropertyValue('--cp-t1') === '', 'v18 커스텀 아닌 팀 색은 인라인 없음(테마 기본값)');
+  App.resetAllColors();
+  ok(!S().settings.teamColors.t2 && S().settings.colors.day === '#F6C76A', 'v18 resetAllColors — 근무·팀 색상 모두 기본값');
+  // 달력 칸 클래스(일요일·토요일·공휴일·오늘 강조)
+  App.setTheme('charcoal');
+  switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-03'), 'cal-cell is-sun', 'v18 2027-01-03 일요일 칸 is-sun');
+  has(cellOf('2027-01-02'), 'cal-cell is-sat', 'v18 2027-01-02 토요일 칸 is-sat');
+  has(cellOf('2027-01-01'), 'is-holiday', 'v18 2027-01-01 신정 is-holiday');
+  has(E('legend'), '<span class="cp-lg cp-t2">센2팀</span>', 'v18 범례 센2팀은 달력과 같은 --cp-t2 글자색');
+  // 31일 전체 센N팀 정렬 — 모든 칸에 근무 배지(또는 shift-empty 스페이서) 바로 뒤 .cp
+  var cells18 = cellsOf();
+  var aligned18 = 0;
+  cells18.forEach(function (c) { if (/<span class="badge shift-[^"]+"[^>]*>[^<]*<\/span><span class="cp cp-t\d">센\d팀<\/span>/.test(c)) aligned18++; });
+  ok(cells18.length === 31 && aligned18 === 31, 'v18 2027-01 31일 모두 배지 자리 바로 뒤 센N팀(.cp) — 빈 배지 스페이서 유지: ' + aligned18 + '/31');
   E('modalClose')._listeners.click[0]();
   App.jumpMonth(2027, 1);
 

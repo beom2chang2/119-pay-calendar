@@ -27,7 +27,7 @@ def read(name):
 
 
 def static_checks():
-    """화면 로직으로 확인하기 어려운 부분(서비스 워커·캐시 무효화 표기)을 파일 내용으로 점검한다."""
+    """화면 로직으로 확인하기 어려운 부분(서비스 워커·캐시 무효화 표기·CSS)을 파일 내용으로 점검한다."""
     passed = 0
     failures = []
 
@@ -44,8 +44,8 @@ def static_checks():
     css = read("styles.css")
     calc = read("calc.js")
 
-    ok("CACHE_NAME = 'pay119-v17'" in sw, "sw.js 캐시 이름 pay119-v17")
-    ok("pay119-v16" not in sw, "sw.js에 pay119-v16 잔재 없음")
+    ok("CACHE_NAME = 'pay119-v18'" in sw, "sw.js 캐시 이름 pay119-v18")
+    ok("pay119-v17" not in sw, "sw.js에 pay119-v17 잔재 없음")
     ok("cache: 'no-store'" in sw, "sw.js 네트워크 요청 no-store(네트워크 우선)")
     ok("ignoreSearch: true" in sw, "sw.js 캐시 찾을 때 ?v= 쿼리 무시")
     ok("self.skipWaiting()" in sw, "sw.js install에서 skipWaiting")
@@ -54,15 +54,19 @@ def static_checks():
     ok("req.mode === 'navigate'" in sw, "sw.js 페이지 이동 요청 처리")
     ok("self.addEventListener('message'" in sw, "sw.js 페이지 메시지(SKIP_WAITING) 처리")
 
-    ok('href="styles.css?v=17"' in html, "index.html styles.css?v=17")
-    ok('src="calc.js?v=17"' in html, "index.html calc.js?v=17")
-    ok('src="app.js?v=17"' in html, "index.html app.js?v=17")
-    ok('?v=16' not in html, "index.html에 ?v=16 잔재 없음")
+    ok('href="styles.css?v=18"' in html, "index.html styles.css?v=18")
+    ok('src="calc.js?v=18"' in html, "index.html calc.js?v=18")
+    ok('src="app.js?v=18"' in html, "index.html app.js?v=18")
+    ok('?v=17' not in html, "index.html에 ?v=17 잔재 없음")
+    ok('data-theme="charcoal"' in html, "index.html <html data-theme=charcoal>(첫 화면 기본 다크)")
+    ok('<meta name="theme-color" content="#101318">' in html, "index.html theme-color = 미드나잇 차콜 배경")
+    ok('class="brand-icon"' in html and '<h1>119근무수당</h1>' in html, "index.html 앱 아이콘·앱 이름(119근무수당) 유지")
 
     ok("updateViaCache: 'none'" in app, "app.js updateViaCache: 'none'")
     ok("'controllerchange'" in app, "app.js controllerchange 자동 새로고침")
     ok("'visibilitychange'" in app, "app.js 화면 복귀 시 업데이트 확인")
-    ok("APP_VERSION = 'v17'" in app, "app.js 버전 v17 표시")
+    ok("APP_VERSION = 'v18'" in app, "app.js 버전 v18 표시")
+    ok("swReloading" in app, "app.js 이중 새로고침 방지 플래그(swReloading)")
 
     # v13 — 모드 탭 이름 4조 / 3조 / 내근, 4조 근무형태(주야비휴·당비비비)
     ok('data-mode="office">4조</button>' in html, "index.html 모드 탭 4조")
@@ -71,8 +75,7 @@ def static_checks():
     for old in ("상황실 기준", "센터 기준", "내근 기준"):
         ok(old not in html, "index.html에 옛 모드 이름 '%s' 없음" % old)
         ok(old not in app, "app.js에 옛 모드 이름 '%s' 없음" % old)
-    for old in ("상황실", "센터"):
-        ok(old not in html and old not in app, "index.html·app.js에 '%s' 표현 없음" % old)
+    ok("상황실" not in html and "상황실" not in app, "index.html·app.js에 '상황실' 표현 없음")
     ok("'4조 기준 · 주야비휴 · 달력의 작은 글씨는 3조 당직팀'" in app, "app.js 4조 주야비휴 안내 문구")
     ok("'4조 기준 · 당비비비(24시간 근무 후 3일 휴무) · 달력의 작은 글씨는 3조 당직팀'" in app, "app.js 4조 당비비비 안내 문구")
     ok("'4조 당직팀'" in app and "'4조 주간/야간 팀'" in app, "app.js 3조 안내 — 4조 당직팀/주간야간 팀")
@@ -85,85 +88,248 @@ def static_checks():
     ok('주야비휴 (주간 9시간 → 야간 15시간 → 비번 → 휴무)' in app and '당비비비 (당직 24시간 → 비번 → 비번 → 비번)' in app, "app.js 4조 근무형태 선택지 문구")
     ok('setOfficePattern: setOfficePattern' in app, "app.js App.setOfficePattern 공개")
     ok("replace('4조 ', '')" in app, "app.js 달력 상대팀 표시에서 '4조 ' 접두어 제거")
-    calc = read("calc.js")
     ok("OFFICE_PATTERN_LABELS = { jybh: '주야비휴', dbbb: '당비비비' }" in calc, "calc.js 4조 근무형태 상수")
     ok("dbbb: ['당', '비', '비', '비']" in calc and "jybh: ['주', '야', '비', '휴']" in calc, "calc.js 4조 패턴 배열")
     ok("text: '4조 당' + duties.join(',') + '팀'" in calc, "calc.js 당비비비 상대팀 표시(4조 당N팀)")
     ok("text: '4조 주' + days.join(',') + ' / 야' + nights.join(',')" in calc, "calc.js 주야비휴 상대팀 표시(4조 주N / 야M)")
     ok("text: '3조 당직 ' + ct + '팀'" in calc, "calc.js 4조 보기의 3조 당직팀 표시")
     ok("normalizeOfficePattern" in calc, "calc.js 4조 근무형태 정규화(누락·잘못된 값 → jybh)")
-    ok("swReloading" in app, "app.js 이중 새로고침 방지 플래그(swReloading)")
 
-    # 화면 테마 8종 — CSS에 테마별 정의·밝은 그라데이션·글자색(잉크)이 모두 있는지
-    theme_names = ("clean", "fire", "pastel", "coral", "peach", "mint", "lavender", "classic")
-    for name in theme_names:
-        sel = ':root[data-theme="%s"]' % name
+    # ---------- v18: 화면 테마 4종 — 정확한 색상 코드 ----------
+    v18_themes = {
+        "charcoal": dict(bg="#101318", header="#191E26", surface="#191E26", wk="#222833", we="#272D36", border="#343C49",
+                         text="#F1F4F8", muted="#A3ADBC", accent="#9AB8DA", accent_ink="#101318", sun="#F08080", sat="#8EBAED",
+                         t1="#8299B5", t2="#80A99A", t3="#BAA18D", mode="dark", name="미드나잇 차콜"),
+        "forest": dict(bg="#111916", header="#192420", surface="#192420", wk="#23312B", we="#29362F", border="#35453D",
+                       text="#EDF3EF", muted="#A2B4A9", accent="#93BBA7", accent_ink="#111916", sun="#F08080", sat="#91A9C0",
+                       t1="#8299B5", t2="#80A99A", t3="#BAA18D", mode="dark", name="딥 포레스트"),
+        "ivory": dict(bg="#F2EFE9", header="#FCFAF6", surface="#FCFAF6", wk="#F4F1EC", we="#ECE7E0", border="#DDD8CF",
+                      text="#292D34", muted="#74736F", accent="#6F8374", accent_ink="#FFFFFF", sun="#BA4949", sat="#486D98",
+                      t1="#58758E", t2="#577D69", t3="#94724D", mode="light", name="소프트 아이보리"),
+        "white": dict(bg="#EFF2F6", header="#FFFFFF", surface="#FFFFFF", wk="#F4F6F9", we="#EAEFF4", border="#D8E0E9",
+                      text="#202B3C", muted="#67768A", accent="#547CA9", accent_ink="#FFFFFF", sun="#C44D4D", sat="#426FA8",
+                      t1="#58758E", t2="#577D69", t3="#94724D", mode="light", name="클린 화이트"),
+    }
+    theme_blocks = {}
+    for name, t in v18_themes.items():
+        sel = '[data-theme="%s"]' % name
         ok(sel in css, "styles.css %s 테마 정의" % name)
-        ok(css.count(sel) >= 2, "styles.css %s 테마 라이트+다크 정의" % name)
         m = re.search(re.escape(sel) + r"\s*\{([^}]*)\}", css)
         block = m.group(1) if m else ""
-        ok("--header-ink:" in block and "--hero-ink:" in block, "styles.css %s --header-ink/--hero-ink" % name)
-        ok("--header-from:" in block and "--header-to:" in block, "styles.css %s 헤더 그라데이션" % name)
-        ok("--hero-from:" in block and "--hero-to:" in block, "styles.css %s 히어로 그라데이션" % name)
-    # 칙칙한 어두운 끝색(버건디·남색)이 남아 있지 않은지
-    for old in ("#7A1029", "#7F1029", "#0F3FA8", "#3C5C82", "#172C6B"):
-        ok(old.lower() not in css.lower(), "styles.css에 칙칙한 옛 색 %s 없음" % old)
-    ok("rgba(15, 23, 42, .08)" in css, "app-header 그림자 완화(rgba(15, 23, 42, .08))")
-    # 파스텔 5종은 달력 배지가 틴트 배경 + 진한 글자
-    for name in ("pastel", "coral", "peach", "mint", "lavender"):
-        ok(':root[data-theme="%s"] .badge.shift-주' % name in css, "styles.css %s 파스텔 배지" % name)
-    ok("THEMES = ['clean', 'fire', 'pastel', 'coral', 'peach', 'mint', 'lavender', 'classic']" in app, "app.js 테마 8종 목록")
-    ok("DEFAULT_THEME = 'clean'" in app, "app.js 기본 테마 clean")
-    ok('document.documentElement.setAttribute(\'data-theme\'' in app, "app.js data-theme 적용")
-    ok('.theme-grid { display: grid; grid-template-columns: 1fr 1fr;' in css, "styles.css 테마 그리드 2열")
+        theme_blocks[name] = block
+        expect = [
+            ("--bg", t["bg"]), ("--header-bg", t["header"]), ("--surface", t["surface"]),
+            ("--cal-weekday-bg", t["wk"]), ("--cal-weekend-bg", t["we"]), ("--border", t["border"]),
+            ("--text", t["text"]), ("--muted", t["muted"]), ("--accent", t["accent"]), ("--accent-ink", t["accent_ink"]),
+            ("--sun", t["sun"]), ("--sat", t["sat"]),
+            ("--cp-t1", t["t1"]), ("--cp-t2", t["t2"]), ("--cp-t3", t["t3"]),
+        ]
+        for var, val in expect:
+            ok(("%s: %s;" % (var, val)) in block, "styles.css %s %s %s" % (name, var, val))
+        ok(("color-scheme: %s;" % t["mode"]) in block, "styles.css %s color-scheme %s" % (name, t["mode"]))
+    # :root 기본값 = 미드나잇 차콜(첫 페인트 깜빡임 방지)
+    root_m = re.search(r"\n:root \{(.*?)\n\}", css, re.S)
+    root_block = root_m.group(1) if root_m else ""
+    for var, val in (("--bg", "#101318"), ("--header-bg", "#191E26"), ("--surface", "#191E26"), ("--cal-weekday-bg", "#222833"),
+                     ("--cal-weekend-bg", "#272D36"), ("--border", "#343C49"), ("--text", "#F1F4F8"), ("--muted", "#A3ADBC"),
+                     ("--accent", "#9AB8DA"), ("--accent-ink", "#101318"), ("--sun", "#F08080"), ("--sat", "#8EBAED")):
+        ok(("%s: %s;" % (var, val)) in root_block, ":root 기본값(차콜) %s %s" % (var, val))
+    ok("@media (prefers-color-scheme: dark)" not in css, "styles.css prefers-color-scheme 중복 테마 블록 없음(테마는 data-theme 로만)")
+    # 구 테마 8종 잔재 없음
+    for old in ("clean", "fire", "pastel", "coral", "peach", "mint", "lavender", "classic"):
+        ok(('[data-theme="%s"]' % old) not in css, "styles.css 옛 테마 %s 정의 없음" % old)
+    for old in ("#3182F6", "#5B9BFF", "#F0525E", "#FB7185", "#5C9CE6", "#87BDF7", "#E86F9A", "#EE8B5E", "#2EB396",
+                "#8A74E8", "#2F6FE4", "#7C6FF6", "#8B6FE8", "#334155", "#475569", "#312E81"):
+        ok(old.lower() not in css.lower(), "styles.css에 옛 테마 색 %s 없음" % old)
+    ok("linear-gradient" not in css and "radial-gradient" not in css, "styles.css 그라데이션 제거(헤더·히어로 플랫)")
 
-    # 센터 당직팀(센1·센2·센3팀) 글자색 — 라이트/다크 색상과 규칙 (v14: 더 옅은 톤·가운데 정렬·조금 작은 글자)
-    light_root = re.search(r"\n:root \{(.*?)\n\}", css, re.S)
-    light_block = light_root.group(1) if light_root else ""
-    dark_root = re.search(r"@media \(prefers-color-scheme: dark\) \{\s*:root \{(.*?)\n  \}", css, re.S)
-    dark_block = dark_root.group(1) if dark_root else ""
-    team_light = {"1": "#5E86C4", "2": "#4F9179", "3": "#BA7444"}
-    team_dark = {"1": "#7BA3DA", "2": "#6FB59B", "3": "#D99B70"}
-    team_light_strong = {"1": "#2563EB", "2": "#047857", "3": "#C2410C"}
-    team_dark_strong = {"1": "#60A5FA", "2": "#34D399", "3": "#FBBF24"}
+    ok("THEMES = ['charcoal', 'forest', 'ivory', 'white']" in app, "app.js 테마 4종 목록")
+    ok("DEFAULT_THEME = 'charcoal'" in app, "app.js 기본 테마 charcoal")
+    ok("LEGACY_THEME_IDS = ['clean', 'fire', 'pastel', 'coral', 'peach', 'mint', 'lavender', 'classic']" in app, "app.js 구 테마 8종 id 목록")
+    ok("function migrateLegacyTheme(settings, prevTheme)" in app and "migrateLegacyTheme(s.settings, prevTheme)" in app, "app.js 구 테마 id → charcoal 마이그레이션")
+    ok("function migrateLegacyNightColor(" in app and "migrateLegacyNightColor(s.settings)" in app, "app.js 예전 연보라 야간 기본색 이동")
+    ok("function isLegacyDefaultPalette(" in app, "app.js 구 테마 기본 팔레트 판별")
+    pal_m = re.search(r"var LEGACY_THEME_PALETTES = \[(.*?)\];", app, re.S)
+    pal_block = pal_m.group(1) if pal_m else ""
+    ok(pal_block.count("standby:") == 8 and "C.DEFAULT_COLORS," in pal_block, "app.js 구 테마 기본 팔레트 8종 + C.DEFAULT_COLORS")
+    for nm in ("미드나잇 차콜", "딥 포레스트", "소프트 아이보리", "클린 화이트"):
+        ok(nm in app, "app.js 테마 이름 '%s'" % nm)
+    ok("document.documentElement.setAttribute('data-theme'" in app, "app.js data-theme 적용")
+    ok("meta[name=\"theme-color\"]" in app, "app.js theme-color 메타도 테마 배경으로 갱신")
+
+    # ---------- v18: 내 근무 색상(테마 독립) + 글자색 자동(대비) ----------
+    ok("var DEFAULT_SHIFT_COLORS = { day: '#F6C76A', night: '#A9A0F5', duty: '#F08C87', leave: '#92CAA0', standby: '#80CAD2' };" in app, "app.js 기본 근무 색상 5종(골드·라벤더·코랄·그린·청록)")
+    ok("var DEFAULT_SHIFT_INKS = { day: '#342405', night: '#251951', duty: '#471A20', leave: '#193D25', standby: '#17404A' };" in app, "app.js 기본 근무 글자색 5종")
+    for key, bg, ink in (("day", "#F6C76A", "#342405"), ("night", "#A9A0F5", "#251951"), ("duty", "#F08C87", "#471A20"),
+                         ("leave", "#92CAA0", "#193D25"), ("standby", "#80CAD2", "#17404A")):
+        ok(("--c-%s: %s; --c-%s-ink: %s;" % (key, bg, key, ink)) in root_block, ":root 기본 근무 색 %s %s / 글자 %s" % (key, bg, ink))
+    ok("contrastOn(rgb, 0) >= contrastOn(rgb, 1) ? '#000000' : '#FFFFFF'" in app, "app.js 배경 밝기로 흑/백 글자색 자동 선택")
+    ok("function shiftInk(key, bg)" in app and "root.style.setProperty('--c-' + key + '-ink', ink);" in app, "app.js --c-*-ink 주입")
+    for cls, var in (("shift-주", "day"), ("shift-야", "night"), ("shift-당", "duty")):
+        ok(".badge.%s, .badge.c-%s { background: var(--c-%s); color: var(--c-%s-ink); }" % (cls, var, var, var) in css, "styles.css 배지 %s → --c-%s/-ink" % (cls, var))
+    ok(".badge.c-leave { background: var(--c-leave); color: var(--c-leave-ink); }" in css, "styles.css 복무·휴가 배지 --c-leave/-ink")
+    ok(".badge.c-standby { background: var(--c-standby); color: var(--c-standby-ink); }" in css, "styles.css 대기·추가 배지 --c-standby/-ink")
+    ok("COLOR_KEYS = [['day', '주간근무'], ['night', '야간근무'], ['duty', '당직근무'], ['leave', '복무·휴가'], ['standby', '대기·추가근무']];" in app, "app.js 근무 색상 라벨 5종(주간근무·야간근무·당직근무·복무·휴가·대기·추가근무)")
+    ok("color: var(--c-duty); }" not in css and "color: var(--c-day); }" not in css and "color: var(--c-night); }" not in css, "styles.css 밝은 근무 색을 글자색으로 직접 쓰는 곳 없음")
+    # 범례는 실제 배지와 같은 클래스·변수
+    ok(".legend .lg {" in css and '<span class="badge lg-badge c-day">주간</span>' in app and '<span class="badge lg-badge c-standby">초과근무 기록</span>' in app, "app.js 범례 — 달력 배지와 같은 c-day/c-standby 배지")
+    ok("badge lg-badge ' + it[1] + '\">' + it[0] + '</span>" in app, "app.js 범례 근무 5종은 실제 배지와 같은 CSS 변수 use")
+    ok('''<div class="count-box day"><div class="n">' + res.dayShiftDays + '일</div><div class="t"><i class="cs" style="background:' + esc(shiftBg('day')) + '"></i>주간</div></div>''' in app, "app.js 주간 카드 색 스와치")
+    ok("esc(shiftBg('duty')) + '\"></i>휴일근무</div>" in app, "app.js 휴일근무 카드 색 스와치")
+
+    # ---------- v18: 출동대원 근무팀 색상(글자색만) ----------
+    ok("charcoal: { name: '미드나잇 차콜', mode: 'dark', bg: '#101318', teams: { t1: '#8299B5', t2: '#80A99A', t3: '#BAA18D' } }" in app, "app.js charcoal 팀 기본색(다크)")
+    ok("forest: { name: '딥 포레스트', mode: 'dark', bg: '#111916', teams: { t1: '#8299B5', t2: '#80A99A', t3: '#BAA18D' } }" in app, "app.js forest 팀 기본색(다크)")
+    ok("ivory: { name: '소프트 아이보리', mode: 'light', bg: '#F2EFE9', teams: { t1: '#58758E', t2: '#577D69', t3: '#94724D' } }" in app, "app.js ivory 팀 기본색(라이트)")
+    ok("white: { name: '클린 화이트', mode: 'light', bg: '#EFF2F6', teams: { t1: '#58758E', t2: '#577D69', t3: '#94724D' } }" in app, "app.js white 팀 기본색(라이트)")
+    ok("var TEAM_KEYS = [['t1', '센터 1팀'], ['t2', '센터 2팀'], ['t3', '센터 3팀']];" in app, "app.js 팀 색상 라벨 3종")
+    cp_m = re.search(r"\.cal-cell \.cp \{([^}]*)\}", css)
+    cp_rule = cp_m.group(1) if cp_m else ""
+    ok("position: absolute" in cp_rule and "bottom: 3px" in cp_rule and "text-align: center" in cp_rule, "styles.css .cp 하단 중앙 절대 위치(31일 정렬 고정)")
+    ok("font-size: 10px" in cp_rule and "font-weight: 500" in cp_rule and "line-height: 1.2" in cp_rule, "styles.css .cp 모바일 10px·500·줄높이 1.2")
+    ok("background: transparent" in cp_rule and "border: 0" in cp_rule and "box-shadow: none" in cp_rule, "styles.css .cp 배경·테두리·그림자 없음")
+    ok("@media (min-width: 640px)" in css and ".cal-cell .cp { font-size: 11px; font-weight: 500; bottom: 5px; }" in css, "styles.css 데스크톱 .cp 11px·500")
     for n in ("1", "2", "3"):
-        ok("--cp-t%s: %s" % (n, team_light[n]) in light_block, "styles.css 센%s팀 라이트 색(--cp-t%s %s)" % (n, n, team_light[n]))
-        ok("--cp-t%s: %s" % (n, team_dark[n]) in dark_block, "styles.css 센%s팀 다크 색(--cp-t%s %s)" % (n, n, team_dark[n]))
-        ok("--cp-t%s-strong: %s" % (n, team_light_strong[n]) in light_block, "styles.css 상세 모달 라이트 색(--cp-t%s-strong %s)" % (n, team_light_strong[n]))
-        ok("--cp-t%s-strong: %s" % (n, team_dark_strong[n]) in dark_block, "styles.css 상세 모달 다크 색(--cp-t%s-strong %s)" % (n, team_dark_strong[n]))
-        m_rule = re.search(r"\.cal-cell \.cp\.cp-t%s\s*\{([^}]*)\}" % n, css)
-        rule = m_rule.group(1) if m_rule else ""
-        ok("color: var(--cp-t%s)" % n in rule, "styles.css .cp.cp-t%s 글자색" % n)
-        ok("font-weight: 600" in rule, "styles.css .cp.cp-t%s 글자 두께 600(옅게)" % n)
-        ok("height" not in rule, "styles.css .cp.cp-t%s 높이/줄높이 미변경" % n)
-        m_modal = re.search(r"\.day-head \.cp-line\.cp-t%s\s*\{([^}]*)\}" % n, css)
-        modal_rule = m_modal.group(1) if m_modal else ""
-        ok("color: var(--cp-t%s-strong)" % n in modal_rule, "styles.css 상세 모달 .cp-line.cp-t%s 진한 같은 계열 색" % n)
-    m_cp = re.search(r"\.cal-cell \.cp\s*\{([^}]*)\}", css)
-    cp_rule = m_cp.group(1) if m_cp else ""
-    ok("text-align: center" in cp_rule, "styles.css .cal-cell .cp 가로 가운데 정렬")
-    ok("font-size: 8.5px" in cp_rule, "styles.css .cal-cell .cp 모바일 글자 8.5px")
-    ok("line-height: 1.2" in cp_rule, "styles.css .cal-cell .cp 줄높이 1.2 고정")
-    ok("@media (min-width: 640px)" in css and ".cal-cell .cp { font-size: 9px; }" in css, "styles.css 데스크톱 .cp 글자 9px")
+        ok(".cal-cell .cp.cp-t%s { color: var(--cp-t%s); }" % (n, n) in css, "styles.css .cp.cp-t%s 글자색 var(--cp-t%s)" % (n, n))
+        ok(".cp-lg.cp-t%s { color: var(--cp-t%s); }" % (n, n) in css, "styles.css 범례 .cp-lg.cp-t%s 글자색" % n)
+        ok(".day-head .cp-line.cp-t%s { color: var(--cp-t%s); font-weight: 700; }" % (n, n) in css, "styles.css 상세 모달 .cp-line.cp-t%s" % n)
     ok("class=\"cp cp-t' + cp.centerTeam" in app, "app.js 달력 센터 당직팀에 cp-t 클래스")
-    ok("state.settings.mode === 'office'" in app and "background:var(--cp-t1)" in app, "app.js 상황실 범례에 팀별 색 힌트")
+    ok("state.settings.mode === 'office'" in app and '<span class="cp-lg cp-t1">센1팀</span>' in app, "app.js 4조 범례에 센터 팀 글자색")
+    ok("isTeamCustom(n) ? ' (직접 설정)' : ' (기본)'" in app, "app.js 팀 색 기본/직접 설정 표시")
+    ok("root.style.setProperty('--cp-t' + n, v)" in app and "root.style.removeProperty('--cp-t' + n)" in app, "app.js 팀 색 커스텀만 :root 인라인(--cp-tN), 기본은 테마 CSS")
 
-    # v14 — 기준 대비 부족 시간 안내 · 근무일수 요약 당직 카드
+    # ---------- v18: 달력 디자인·글자 크기 ----------
+    dnum_m = re.search(r"\.cal-cell \.dnum \{([^}]*)\}", css)
+    dnum_rule = dnum_m.group(1) if dnum_m else ""
+    ok("font-size: 15px" in dnum_rule and "font-weight: 600" in dnum_rule, "styles.css 날짜(모바일) 15px·600")
+    ok(".cal-cell .dnum { font-size: 16px; font-weight: 600; }" in css, "styles.css 날짜(데스크톱) 16px·600")
+    badge_m = re.search(r"\n\.badge \{([^}]*)\}", css)
+    badge_rule = badge_m.group(1) if badge_m else ""
+    ok("font-size: 12.5px" in badge_rule and "font-weight: 700" in badge_rule and "width: 100%" in badge_rule, "styles.css 내 근무 배지(모바일) 12.5px·700·가로 꽉")
+    ok(".badge { font-size: 14px; font-weight: 700; padding: 3px 5px; min-height: 24px; border-radius: 8px; }" in css, "styles.css 내 근무 배지(데스크톱) 14px·700·radius 8px")
+    ok("border-radius: 7px" in badge_rule, "styles.css 내 근무 배지 라운드 6~8px(모바일 7px)")
+    ok(".cal-weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-bottom: 4px; text-align: center; font-size: 11.5px; font-weight: 500;" in css, "styles.css 요일(모바일) 11.5px·500")
+    ok(".cal-weekdays { font-size: 12px; font-weight: 500; gap: 4px; }" in css, "styles.css 요일(데스크톱) 12px·500")
+    ok(".counterpart { font-size: 11.5px; color: var(--muted); min-height: 17px; margin: 0 2px 6px; font-weight: 400; }" in css, "styles.css 보조 안내(모바일) 11.5px·400")
+    ok(".counterpart { font-size: 12px; }" in css, "styles.css 보조 안내(데스크톱) 12px·400")
+    ok(".cal-blank { height: 82px; }" in css and "height: 82px; padding: 3px 2px 15px;" in css, "styles.css 날짜 칸 모바일 높이 고정 82px")
+    ok(".cal-cell, .cal-blank { height: 110px; }" in css, "styles.css 날짜 칸 데스크톱 높이 고정 110px(행마다 동일)")
+    ok("--radius-cell: 9px;" in css and "border-radius: var(--radius-cell)" in css, "styles.css 날짜 칸 radius 9px(8~10px)")
+    ok(".cal-cell.is-sun .dnum, .cal-cell.is-holiday .dnum { color: var(--sun); }" in css, "styles.css 일요일·공휴일 날짜 글자 --sun")
+    ok(".cal-cell.is-sat:not(.is-holiday):not(.is-sun) .dnum { color: var(--sat); }" in css, "styles.css 토요일 날짜 글자 --sat")
+    ok(".cal-cell {\n  position: relative;" in css and "background: var(--cal-weekday-bg);" in css, "styles.css 평일 칸 --cal-weekday-bg")
+    ok(".cal-cell.is-weekend { background: var(--cal-weekend-bg); }" in css, "styles.css 주말 칸 --cal-weekend-bg(미세한 차이)")
+    ok(".cal-cell.is-today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }" in css, "styles.css 오늘 = 얇은 강조 테두리")
+    ok("@media (max-width: 479px)" in css and ".cal-cell .dnum { font-size: 14px; }" in css and ".cal-cell .cp { font-size: 9.5px;" in css, "styles.css 좁은 모바일(360~430) 반응형 축소")
+    ok(".cal-weekdays .sun { color: var(--sun); }" in css and ".cal-weekdays .sat { color: var(--sat); }" in css, "styles.css 요일 헤더 일·토 색")
+    ok("if (dow === 0) cls.push('is-sun');" in app and "if (dow === 6) cls.push('is-sat');" in app, "app.js 일요일·토요일 칸 클래스")
+    ok('<span class="badge shift-empty" aria-hidden="true">&nbsp;</span>' in app, "app.js 빈 배지 스페이서 유지(0px 정렬)")
+    ok(".badge.shift-empty { background: transparent; color: transparent; visibility: hidden;" in css, "styles.css shift-empty 공간만 차지")
+    ok("height" not in re.search(r"\.cal-cell \.cp\.cp-t\d\s*\{([^}]*)\}", css).group(1), "styles.css .cp.cp-tN 줄높이 고정(높이 미변경)")
+
+    # ---------- v18: 헤더·버튼·요약 ----------
+    hdr_m = re.search(r"\n\.app-header \{([^}]*)\}", css)
+    hdr_rule = hdr_m.group(1) if hdr_m else ""
+    ok("background: var(--header-bg);" in hdr_rule and "linear-gradient" not in hdr_rule, "styles.css 헤더는 테마 헤더 배경 플랫")
+    ok("box-shadow: none;" in hdr_rule, "styles.css 헤더 그림자 없음")
+    ok(".app-header .btn.ghost { color: var(--text); border-color: var(--border); background: transparent; }" in css, "styles.css 설정 버튼 단순 테두리형")
+    ok(".mode-tabs button[aria-selected=\"true\"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }" in css, "styles.css 4조·3조·내근 선택 = 테마 강조색")
+    ok(".chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }" in css, "styles.css 1~4팀 선택 = 테마 강조색")
+    ok(".btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }" in css, "styles.css 주요 버튼 = 테마 강조색")
+    ok(".month-picker button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }" in css, "styles.css 월 선택 버튼 = 테마 강조색")
+    hero_m = re.search(r"\n\.hero \{([^}]*)\}", css)
+    hero_rule = hero_m.group(1) if hero_m else ""
+    ok("background: var(--surface-2);" in hero_rule and "linear-gradient" not in hero_rule, "styles.css 합계 카드 플랫(그라데이션 없음)")
+    ok(".hero .amount { font-size: 27px; font-weight: 800; letter-spacing: -.02em; margin-top: 2px; color: var(--accent); }" in css, "styles.css 최종 합계 금액 = 테마 강조색")
+    ok(".pay-card .value { font-size: 15px; font-weight: 800; margin-top: 3px; letter-spacing: -.01em; color: var(--text); }" in css, "styles.css 일반 금액 = 기본 글자색")
+    ok(".rate-table th, .rate-table td { padding: 5px 3px; text-align: center; border-bottom: 1px solid var(--border); }" in css, "styles.css 단가표 얇은 구분선")
+    ok(".toast {" in css and "background: var(--accent); color: var(--accent-ink);" in css, "styles.css 토스트 테마 강조색")
+    ok(".field input[type=\"text\"], .field input[type=\"time\"], .field input[type=\"date\"], .field input[type=\"number\"], .field input[type=\"month\"], .field select, .field textarea {" in css and "border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: var(--radius-sm);" in css, "styles.css 입력창 배경·테두리·라운드 통일")
+    ok(".tag.day { background: var(--c-day); color: var(--c-day-ink); }" in css and ".tag.night { background: var(--c-night); color: var(--c-night-ink); }" in css and ".tag.duty { background: var(--c-duty); color: var(--c-duty-ink); }" in css, "styles.css 태그도 근무 색+자동 글자색")
+    ok(".mini.leave { background: var(--c-leave); color: var(--c-leave-ink); }" in css and ".mini.standby, .mini.desk { background: var(--c-standby); color: var(--c-standby-ink); }" in css, "styles.css 달력 미니 배지(복무·대기) 근무 색+글자색")
+
+    # ---------- v18: 설정 화면(테마 미니 미리보기 · 근무/팀 색상) ----------
+    ok("function themeCardHtml(k)" in app and 'THEMES.map(themeCardHtml).join(\'\')' in app, "app.js 테마 카드 4장은 themeCardHtml 로 렌더")
+    ok("'<span class=\"theme-mini\" data-theme=\"' + k + '\" aria-hidden=\"true\" style=\"' + tc + '\">'" in app, "app.js 테마 카드에 data-theme 미니 달력 미리보기")
+    ok("class=\"tm-b tm-' + c.b + '\">' + c.label" in app, "app.js 미니 미리보기 주간/야간/당직 배지")
+    ok("class=\"tm-cp tm-t' + c.cp + '\">센' + c.cp + '팀</span>" in app, "app.js 미니 미리보기 센N팀 글자")
+    ok("tm-weekend tm-sun" in app and "tm-weekend tm-sat" in app, "app.js 미니 미리보기 평일/주말(일·토) 칸")
+    ok(".theme-grid { display: grid; grid-template-columns: 1fr;" in css, "styles.css 테마 카드 1열(미니 달력 폭 확보)")
+    ok(".theme-mini { display: block; padding: 6px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border); }" in css, "styles.css 미니 미리보기 = 테마 배경·테두리")
+    ok(".tm-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }" in css, "styles.css 미니 미리보기 7칸 달력")
+    ok(".tm-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 46px; padding: 2px 1px 11px; border-radius: 5px; background: var(--cal-weekday-bg); border: 1px solid var(--border); overflow: hidden; }" in css, "styles.css 미니 칸 평일 배경·테두리")
+    ok(".tm-cell.tm-weekend { background: var(--cal-weekend-bg); }" in css, "styles.css 미니 칸 주말 배경")
+    ok(".tm-sun .tm-d { color: var(--sun); }" in css and ".tm-sat .tm-d { color: var(--sat); }" in css, "styles.css 미니 날짜 일·토 색")
+    ok(".tm-b.tm-day { background: var(--c-day); color: var(--c-day-ink); }" in css and ".tm-b.tm-night { background: var(--c-night); color: var(--c-night-ink); }" in css and ".tm-b.tm-duty { background: var(--c-duty); color: var(--c-duty-ink); }" in css, "styles.css 미니 배지 = 실제 근무 색")
+    ok(".tm-cp.tm-t1 { color: var(--cp-t1); }" in css and ".tm-cp.tm-t2 { color: var(--cp-t2); }" in css and ".tm-cp.tm-t3 { color: var(--cp-t3); }" in css, "styles.css 미니 센팀 글자색")
+    ok("<h3>화면 테마</h3>" in app and "<h3>근무 색상</h3>" in app and "<h3>출동대원 근무팀 색상</h3>" in app and "<h3>연차 · 공동근무</h3>" in app, "app.js 설정 구획 — 화면 테마 / 근무 색상 / 출동대원 근무팀 색상 / 연차·공동근무")
+    ok("id=\"shiftColorPreview\"" in app and "id=\"teamColorPreview\"" in app, "app.js 근무·팀 색상 실시간 미리보기")
+    ok("oninput=\"App.setShiftColor(\\'' + kv[0] + '\\', this.value)\"" in app, "app.js 근무 색상 입력 oninput → App.setShiftColor")
+    ok("oninput=\"App.setTeamColor(' + n + ', this.value)\"" in app, "app.js 팀 색상 입력 oninput → App.setTeamColor")
+    ok("App.resetColors()\">근무 색상 기본값</button>" in app, "app.js 근무 색상 기본값 버튼")
+    ok("App.resetTeamColors()\">팀 색상 기본값</button>" in app, "app.js 팀 색상 기본값 버튼")
+    ok("App.resetAllColors()\">근무·팀 색상 모두 기본값</button>" in app, "app.js 근무·팀 색상 모두 기본값 버튼")
+    st_m = re.search(r"function setTheme\(name\) \{(.*?)\n  \}", app, re.S)
+    st_body = st_m.group(1) if st_m else ""
+    ok("s.colors" not in st_body and "settings.colors" not in st_body and "teamColors" not in st_body, "app.js setTheme 는 근무·팀 색상을 초기화하지 않음")
+    ok("function setShiftColor(key, hex)" in app and "function setTeamColor(n, hex)" in app, "app.js setShiftColor·setTeamColor 자동 저장")
+    ok("setShiftColor: setShiftColor, setTeamColor: setTeamColor, resetTeamColors: resetTeamColors, resetAllColors: resetAllColors," in app, "app.js App 에 색상 함수 공개")
+    ok("function resetColors() {\n    state.settings.colors = Object.assign({}, DEFAULT_SHIFT_COLORS);" in app, "app.js resetColors = 근무 색상만 기본값")
+    ok("function resetTeamColors() {\n    state.settings.teamColors = {};" in app, "app.js resetTeamColors = 팀 색상만 기본값")
+    ok("function resetAllColors() {\n    state.settings.colors = Object.assign({}, DEFAULT_SHIFT_COLORS);\n    state.settings.teamColors = {};" in app, "app.js resetAllColors = 둘 다 기본값")
+    ok("colors: Object.assign({}, DEFAULT_SHIFT_COLORS),\n        teamColors: {}," in app, "app.js defaultState 새 기본 색·빈 teamColors")
+    ok("화면 테마를 바꿔도 직접 설정한 근무 색상과 팀 색상은 그대로 유지" in app, "app.js 테마 변경 시 색상 유지 안내 문구")
+    ok("s.settings.colors = Object.assign({}, DEFAULT_SHIFT_COLORS, s.settings.colors || {});" in app, "app.js 저장 색상 불러오기(기본값 위에 덮기)")
+
+    # ---------- 대비 검증 ----------
+    def _srgb_lin(c):
+        c = c / 255.0
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    def _lum(hexv):
+        r, g, b = [int(hexv[i:i + 2], 16) for i in (1, 3, 5)]
+        return 0.2126 * _srgb_lin(r) + 0.7152 * _srgb_lin(g) + 0.0722 * _srgb_lin(b)
+
+    def _contrast(a, b):
+        la, lb = _lum(a), _lum(b)
+        hi, lo = max(la, lb), min(la, lb)
+        return (hi + 0.05) / (lo + 0.05)
+
+    def _auto_ink(hexv):
+        return "#000000" if _contrast(hexv, "#000000") >= _contrast(hexv, "#FFFFFF") else "#FFFFFF"
+
+    for k, bg, ink in (("주간", "#F6C76A", "#342405"), ("야간", "#A9A0F5", "#251951"), ("당직", "#F08C87", "#471A20"),
+                       ("복무·휴가", "#92CAA0", "#193D25"), ("대기·추가", "#80CAD2", "#17404A")):
+        ok(_contrast(ink, bg) >= 4.5, "v18 기본 %s 배지 글자 대비 ≥ 4.5:1 (%.2f)" % (k, _contrast(ink, bg)))
+    # 사용자 지정 색: 흑/백 자동 선택 시 항상 대비 확보(경계값 포함 샘플)
+    samples = ["#000000", "#FFFFFF", "#808080", "#777777", "#7A7A7A", "#0ea5e9", "#FFF8D6", "#1E1B4B", "#F0F0F0",
+               "#F6C76A", "#A9A0F5", "#F08C87", "#92CAA0", "#80CAD2", "#123456", "#ABCDEF", "#765432", "#EEEEEE", "#111111"]
+    ok(all(_contrast(_auto_ink(c), c) >= 4.5 for c in samples), "v18 지정 색 자동 글자색 대비 ≥ 4.5:1 (경계 색 포함)")
+    # 테마별 기본 글자·보조 글자 대비(라이트 테마 accent-ink/팀 색은 지침 지정값 그대로)
+    for name in ("charcoal", "forest", "ivory", "white"):
+        t = v18_themes[name]
+        ok(_contrast(t["text"], t["surface"]) >= 7, "v18 %s 기본 글자/카드 대비 ≥ 7:1" % name)
+        ok(_contrast(t["accent_ink"], t["accent"]) >= 4, "v18 %s 선택 버튼(강조 배경/글자) 대비 ≥ 4:1" % name)
+        ok(_contrast(t["text"], t["wk"]) >= 7, "v18 %s 달력 평일 글자 대비 ≥ 7:1" % name)
+
+    # ---------- v14 — 기준 대비 부족 시간 안내 · 근무일수 요약 당직 카드 ----------
     ok("dutyShiftDays" in calc and "if (r.shift === '당') dutyShiftDays++;" in calc, "calc.js 당직 일수(dutyShiftDays) 집계")
     ok("res.dutyShiftDays" in app and 'count-box duty' in app, "app.js 근무일수 요약에 당직 카드")
-    ok('<div class="t">당직</div>' in app, "app.js 당직 카드 라벨")
+    ok("</i>당직</div>" in app, "app.js 당직 카드 라벨")
     ok("ot-deficit" in app and "기준 대비 -" in app and "초과수당 시작까지 " in app and "추가근무 필요" in app, "app.js 기준 대비 부족 시간 안내 문구")
     ok("res.overtimeMin < 0" in app, "app.js 초과근무 음수일 때만 부족 안내")
     ok("res.baseWorkMin + '분'" in app, "app.js 교대근무 값은 기존 baseWorkMin 그대로")
-    ok("--ot-deficit-bg: #FFF4E5" in light_block and "--ot-deficit-ink: #8A4308" in light_block, "styles.css 부족 시간 안내 라이트 색")
-    ok("--ot-deficit-ink: #FDBA74" in dark_block, "styles.css 부족 시간 안내 다크 색")
+    od_m = re.search(r"\n\.ot-deficit \{([^}]*)\}", css)
+    od_rule = od_m.group(1) if od_m else ""
+    ok("background: var(--surface-2);" in od_rule and "border: 1px solid var(--border);" in od_rule, "styles.css 부족 시간 안내는 테마 변수(차분한 색)")
+    ok("--ot-deficit" not in css, "styles.css 옛 부족 시간 전용 색 변수 없음")
     ok('.ot-deficit-main' in css and '.ot-deficit-sub' in css, "styles.css 부족 시간 안내 스타일")
-    ok('.count-box.duty .n { color: var(--c-duty); }' in css, "styles.css 당직 카드 색(--c-duty)")
+    ok(".count-box .n { font-size: 18px; font-weight: 800; line-height: 1.2; color: var(--text); }" in css, "styles.css 근무일수 숫자는 기본 글자색(라이트 테마 가독성)")
     ok('grid-template-columns: repeat(5, minmax(0, 1fr))' in css, "styles.css 근무일수 요약 데스크톱 5칸")
     ok('.count-box.duty, .count-box.holiday { grid-column: span 3; }' in css, "styles.css 근무일수 요약 모바일 3+2 배치")
 
-    # v15 — 시간 계산 (분) 라벨 정리: 기본근무시간 (기준) = 기본근무일수 × 480분 / 교대근무 (주·야·당) = 교대배치 합계
-    ok("kvRow('기본근무시간 (기준)', (res.basicWorkDays * 480) + '분 (' + res.basicWorkDays + '일 × 480분)')" in app, "app.js 기본근무시간 (기준) = 기본근무일수 × 480분")
+    # ---------- v15 — 시간 계산 (분) 라벨 정리 ----------
+    ok("kvRow('기본근무시간 (기준)', (res.basicWorkDays * 480) + '분 (' + res.basicWorkDays + '일 × 480분)'" in app, "app.js 기본근무시간 (기준) = 기본근무일수 × 480분")
     ok("kvRow('교대근무 (주·야·당)', res.baseWorkMin + '분')" in app, "app.js 교대근무 (주·야·당) = res.baseWorkMin")
     ok("kvRow('기본근무시간', res.baseWorkMin" not in app, "app.js 옛 '기본근무시간'(교대배치 합계) 라벨 제거")
     ok("kvRow('＋ 공동근무', '+' + res.jointMin + '분')" in app, "app.js ＋ 공동근무 줄 유지")
@@ -183,9 +349,9 @@ def static_checks():
     i_deduct = app.find("kvRow('총 공제(기준)시간'")
     i_ot = app.find("kvRow('초과근무 인정'")
     i_night = app.find("kvRow('야간 인정'")
-    ok(0 <= i_basic < i_sep < i_shift < i_joint < i_extra < i_lost < i_worked < i_deduct < i_ot < i_night, "app.js 시간 계산 (분) 줄 순서: 기준 → 구분선 → 교대근무 → 공동·대기·차감 → 총 실근무·총 공제 → 초과·야간")
+    ok(0 <= i_basic < i_sep < i_shift < i_joint < i_extra < i_lost < i_worked < i_deduct < i_ot < i_night, "app.js 시간 계산 (분) 줄 순서 유지")
 
-    # v16 — 계산 기준·안내 접힘 아코디언 (<details class="calc-help">, 기본 접힘 · 문구 보존)
+    # ---------- v16 — 계산 기준·안내 접힘 아코디언 ----------
     ok('<details class="calc-help"><summary>계산 기준 · 안내 보기</summary><div class="calc-help-body">' in app, "app.js 계산 기준 아코디언 마크업(계산 기준 · 안내 보기)")
     ok(app.count('<details class="calc-help"><summary>계산 기준 · 안내 보기</summary>') == 2, "app.js 계산 기준 아코디언 2곳(교대 모드·내근 모드)")
     ok('<details class="calc-help"><summary>연가 차감 기준 보기</summary><div class="calc-help-body">' in app, "app.js 연가 차감 기준 아코디언 마크업")
@@ -209,76 +375,7 @@ def static_checks():
     ok('border: 1px solid var(--border)' in css.split('.calc-help {')[1].split('}')[0] and 'background: var(--surface-2)' in css.split('.calc-help {')[1].split('}')[0], "styles.css calc-help 은은한 테두리·배경(테마 변수)")
     ok('prefers-reduced-motion' in css, "styles.css 화살표 회전 모션 줄이기 대응")
 
-    # v17 — 주간·야간 색 구분 강화 (8종 테마: 주간=하늘빛 블루 / 야간=딥 슬레이트·남색)
-    def _srgb_lin(c):
-        c = c / 255.0
-        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-    def _lum(hexv):
-        r, g, b = [int(hexv[i:i + 2], 16) for i in (1, 3, 5)]
-        return 0.2126 * _srgb_lin(r) + 0.7152 * _srgb_lin(g) + 0.0722 * _srgb_lin(b)
-
-    def _contrast(a, b):
-        la, lb = _lum(a), _lum(b)
-        hi, lo = max(la, lb), min(la, lb)
-        return (hi + 0.05) / (lo + 0.05)
-
-    def _lab(hexv):
-        r, g, b = [_srgb_lin(int(hexv[i:i + 2], 16)) for i in (1, 3, 5)]
-        X = 0.4124 * r + 0.3576 * g + 0.1805 * b
-        Y = 0.2126 * r + 0.7152 * g + 0.0722 * b
-        Z = 0.0193 * r + 0.1192 * g + 0.9505 * b
-        def f(t): return t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116
-        fx, fy, fz = f(X / 0.95047), f(Y / 1.0), f(Z / 1.08883)
-        return (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
-
-    def _de(a, b):
-        la, lb = _lab(a), _lab(b)
-        return sum((x - y) ** 2 for x, y in zip(la, lb)) ** 0.5
-
-    v17_themes = {
-        "clean": ("#3B82F6", "#334155"),
-        "fire": ("#F59E0B", "#312E81"),
-        "pastel": ("#4A90E2", "#475569"),
-        "coral": ("#4A90E2", "#475569"),
-        "peach": ("#4A90E2", "#475569"),
-        "mint": ("#3B9BE8", "#475569"),
-        "lavender": ("#4A90E2", "#475569"),
-        "classic": ("#2563EB", "#334155"),
-    }
-    ti = app.find("var THEME_INFO = {")
-    theme_block = app[ti:app.find("var LEGACY_NIGHT_COLORS", ti)] if ti >= 0 else ""
-    old_nights = ("#7C6FF6", "#8B6FE8", "#8A74E8", "#6366F1", "#7C3AED")
-    for name, (vday, vnight) in v17_themes.items():
-        ok("colors: { day: '%s', night: '%s'," % (vday, vnight) in theme_block, "app.js v17 %s 주간 %s / 야간 %s" % (name, vday, vnight))
-        ok("'%s', '%s']" % (vday, vnight) in theme_block, "app.js v17 %s 테마 카드 점 순서(3번째 주간·4번째 야간)" % name)
-    color_lines = "\n".join(l for l in theme_block.splitlines() if "colors: {" in l)
-    ok(not any(o.lower() in color_lines.lower() for o in old_nights), "app.js THEME_INFO에 예전 연보라 야간 색 없음")
-    ok("var LEGACY_NIGHT_COLORS = ['#7c6ff6', '#8b6fe8', '#8a74e8', '#6366f1', '#7c3aed'];" in app, "app.js v17 예전 야간 기본색 목록")
-    ok("function migrateLegacyNightColor(" in app and "migrateLegacyNightColor(s.settings)" in app, "app.js v17 예전 야간 기본색 → 새 테마 야간 색 이동")
-    ok("카드의 점 세 번째·네 번째가 그 테마의 주간·야간 색이에요." in app, "app.js v17 테마 카드 점 안내(주간·야간)")
-    ok("night: '#334155'" in calc, "calc.js DEFAULT_COLORS.night #334155")
-    ok("--c-night: #334155;" in css and "--c-night-soft: rgba(51, 65, 85, .14);" in css, "styles.css 기본 --c-night·--c-night-soft 슬레이트")
-    for name in ("clean", "fire", "classic"):
-        vday, vnight = v17_themes[name]
-        ok(_contrast(vnight, "#FFFFFF") >= 8, "v17 %s 야간 배지 흰 글씨 대비 ≥ 8:1" % name)
-        ok(_de(vday, vnight) >= 50, "v17 %s 주간·야간 색 차이 ΔE ≥ 50" % name)
-    p_light_day = "--b-day-bg: #D8F1FF; --b-day-ink: #075985;"
-    p_light_night = "--b-night-bg: #CBD5E1; --b-night-ink: #0F172A;"
-    p_dark_day = "--b-day-bg: #0C4A6E; --b-day-ink: #E0F2FE;"
-    p_dark_night = "--b-night-bg: #475569; --b-night-ink: #F1F5F9;"
-    ok(css.count(p_light_day) == 5, "styles.css 파스텔 5종 라이트 주간 하늘빛 틴트(#D8F1FF/#075985)")
-    ok(css.count(p_light_night) == 5, "styles.css 파스텔 5종 라이트 야간 슬레이트 틴트(#CBD5E1/#0F172A)")
-    ok(css.count(p_dark_day) == 5, "styles.css 파스텔 5종 다크 주간 딥 스카이(#0C4A6E/#E0F2FE)")
-    ok(css.count(p_dark_night) == 5, "styles.css 파스텔 5종 다크 야간 슬레이트(#475569/#F1F5F9)")
-    for old in ("#E0E7FF", "#E9E2FF", "#EAE3FF", "#E4E3FF", "#ECE3FF", "#3A2E73", "#332E6B", "#2F2C69", "#3D2E78", "#312E81"):
-        ok(old.lower() not in css.lower(), "styles.css에 예전 야간 색 %s 없음" % old)
-    ok(_contrast("#075985", "#D8F1FF") >= 4.5 and _contrast("#0F172A", "#CBD5E1") >= 8, "v17 파스텔 라이트 주간·야간 배지 글자 대비")
-    ok(_contrast("#E0F2FE", "#0C4A6E") >= 4.5 and _contrast("#F1F5F9", "#475569") >= 4.5, "v17 파스텔 다크 주간·야간 배지 글자 대비")
-    ok(_de("#D8F1FF", "#CBD5E1") >= 9.5, "v17 파스텔 라이트 주간·야간 배지 배경 색 차이 ΔE ≥ 9.5")
-    ok(_de("#0C4A6E", "#475569") >= 12, "v17 파스텔 다크 주간·야간 배지 배경 색 차이 ΔE ≥ 12")
-
-    print("\n■ 정적 점검(서비스 워커·버전 표기)")
+    print("\n■ 정적 점검(서비스 워커·버전 표기·v18 테마/CSS)")
     if failures:
         for f in failures:
             print("  ✗ " + f)
