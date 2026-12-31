@@ -437,11 +437,21 @@
       '<div class="pay-card"><div class="label">휴일수당</div><div class="value">' + won(res.pay.holiday) + '</div><div class="detail">' + res.holidayWorkDays + '일 × ' + won(res.rate.holiday) + '</div></div>' +
       '</div>';
 
+    // 기준 대비 부족 시간 — 초과근무가 0인 달에도 부족분을 부드럽게 안내(수당은 0원 유지)
+    var deficitMin = res.overtimeMin < 0 ? -res.overtimeMin : 0;
+    if (deficitMin > 0) {
+      html += '<div class="ot-deficit" role="status">' +
+        '<span class="ot-deficit-main">기준 대비 -' + esc(C.minutesToText(deficitMin)) + ' 부족</span>' +
+        '<span class="ot-deficit-sub">초과수당 시작까지 ' + Math.floor(deficitMin / 60) + '시간 ' + (deficitMin % 60) + '분 추가근무 필요</span>' +
+        '</div>';
+    }
+
     html += '<div class="subhead">근무일수 요약</div>' +
       '<div class="count-grid">' +
       '<div class="count-box"><div class="n">' + res.basicWorkDays + '일</div><div class="t">기본근무일수</div></div>' +
       '<div class="count-box day"><div class="n">' + res.dayShiftDays + '일</div><div class="t">주간</div></div>' +
       '<div class="count-box night"><div class="n">' + res.nightShiftDays + '일</div><div class="t">야간</div></div>' +
+      '<div class="count-box duty"><div class="n">' + res.dutyShiftDays + '일</div><div class="t">당직</div></div>' +
       '<div class="count-box holiday"><div class="n">' + res.holidayWorkDays + '일</div><div class="t">휴일근무</div></div>' +
       '</div>';
 
@@ -454,7 +464,7 @@
       kvRow('총 실근무시간', res.totalWorkedMin + '분', 'strong') +
       kvRow('총 공제(기준)시간', res.totalDeductMin + '분', 'strong') +
       kvSep() +
-      kvRow('초과근무 인정', res.overtimeHours + '시간 (' + res.overtimeMin + '분)', 'total') +
+      kvRow('초과근무 인정', res.overtimeMin < 0 ? ('0시간 (기준 대비 ' + deficitMin + '분 부족)') : (res.overtimeHours + '시간 (' + res.overtimeMin + '분)'), 'total') +
       kvRow('야간 인정', res.nightHours + '시간 (' + res.nightDays + '일 × 8h)') +
       '</dl>';
     html += '<p class="rate-line">총 공제 = (기본근무 ' + res.basicWorkDays + '일 + 휴일근무 ' + res.holidayWorkDays + '일 − 연가 등 ' + fmtDays(res.leaveDays) + '일) × 480분 − 지참·외출·조퇴 등 환산분 ' + res.partialCreditMin + '분</p>';
@@ -1611,7 +1621,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v13';
+  var APP_VERSION = 'v14';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;

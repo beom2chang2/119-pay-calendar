@@ -43,7 +43,7 @@ def static_checks():
     app = read("app.js")
     css = read("styles.css")
 
-    ok("CACHE_NAME = 'pay119-v13'" in sw, "sw.js 캐시 이름 pay119-v13")
+    ok("CACHE_NAME = 'pay119-v14'" in sw, "sw.js 캐시 이름 pay119-v14")
     ok("cache: 'no-store'" in sw, "sw.js 네트워크 요청 no-store(네트워크 우선)")
     ok("ignoreSearch: true" in sw, "sw.js 캐시 찾을 때 ?v= 쿼리 무시")
     ok("self.skipWaiting()" in sw, "sw.js install에서 skipWaiting")
@@ -52,15 +52,15 @@ def static_checks():
     ok("req.mode === 'navigate'" in sw, "sw.js 페이지 이동 요청 처리")
     ok("self.addEventListener('message'" in sw, "sw.js 페이지 메시지(SKIP_WAITING) 처리")
 
-    ok('href="styles.css?v=13"' in html, "index.html styles.css?v=13")
-    ok('src="calc.js?v=13"' in html, "index.html calc.js?v=13")
-    ok('src="app.js?v=13"' in html, "index.html app.js?v=13")
-    ok('?v=12' not in html, "index.html에 ?v=12 잔재 없음")
+    ok('href="styles.css?v=14"' in html, "index.html styles.css?v=14")
+    ok('src="calc.js?v=14"' in html, "index.html calc.js?v=14")
+    ok('src="app.js?v=14"' in html, "index.html app.js?v=14")
+    ok('?v=13' not in html, "index.html에 ?v=13 잔재 없음")
 
     ok("updateViaCache: 'none'" in app, "app.js updateViaCache: 'none'")
     ok("'controllerchange'" in app, "app.js controllerchange 자동 새로고침")
     ok("'visibilitychange'" in app, "app.js 화면 복귀 시 업데이트 확인")
-    ok("APP_VERSION = 'v13'" in app, "app.js 버전 v13 표시")
+    ok("APP_VERSION = 'v14'" in app, "app.js 버전 v14 표시")
 
     # v13 — 모드 탭 이름 4조 / 3조 / 내근, 4조 근무형태(주야비휴·당비비비)
     ok('data-mode="office">4조</button>' in html, "index.html 모드 탭 4조")
@@ -115,24 +115,49 @@ def static_checks():
     ok('document.documentElement.setAttribute(\'data-theme\'' in app, "app.js data-theme 적용")
     ok('.theme-grid { display: grid; grid-template-columns: 1fr 1fr;' in css, "styles.css 테마 그리드 2열")
 
-    # 센터 당직팀(센1·센2·센3팀) 글자색 — 라이트/다크 색상과 규칙
+    # 센터 당직팀(센1·센2·센3팀) 글자색 — 라이트/다크 색상과 규칙 (v14: 더 옅은 톤·가운데 정렬·조금 작은 글자)
     light_root = re.search(r"\n:root \{(.*?)\n\}", css, re.S)
     light_block = light_root.group(1) if light_root else ""
     dark_root = re.search(r"@media \(prefers-color-scheme: dark\) \{\s*:root \{(.*?)\n  \}", css, re.S)
     dark_block = dark_root.group(1) if dark_root else ""
-    team_light = {"1": "#2563EB", "2": "#047857", "3": "#C2410C"}
-    team_dark = {"1": "#60A5FA", "2": "#34D399", "3": "#FBBF24"}
+    team_light = {"1": "#5E86C4", "2": "#4F9179", "3": "#BA7444"}
+    team_dark = {"1": "#7BA3DA", "2": "#6FB59B", "3": "#D99B70"}
+    team_light_strong = {"1": "#2563EB", "2": "#047857", "3": "#C2410C"}
+    team_dark_strong = {"1": "#60A5FA", "2": "#34D399", "3": "#FBBF24"}
     for n in ("1", "2", "3"):
         ok("--cp-t%s: %s" % (n, team_light[n]) in light_block, "styles.css 센%s팀 라이트 색(--cp-t%s %s)" % (n, n, team_light[n]))
         ok("--cp-t%s: %s" % (n, team_dark[n]) in dark_block, "styles.css 센%s팀 다크 색(--cp-t%s %s)" % (n, n, team_dark[n]))
-        m_rule = re.search(r"\.cal-cell \.cp\.cp-t%s[^{]*\{([^}]*)\}" % n, css)
+        ok("--cp-t%s-strong: %s" % (n, team_light_strong[n]) in light_block, "styles.css 상세 모달 라이트 색(--cp-t%s-strong %s)" % (n, team_light_strong[n]))
+        ok("--cp-t%s-strong: %s" % (n, team_dark_strong[n]) in dark_block, "styles.css 상세 모달 다크 색(--cp-t%s-strong %s)" % (n, team_dark_strong[n]))
+        m_rule = re.search(r"\.cal-cell \.cp\.cp-t%s\s*\{([^}]*)\}" % n, css)
         rule = m_rule.group(1) if m_rule else ""
         ok("color: var(--cp-t%s)" % n in rule, "styles.css .cp.cp-t%s 글자색" % n)
-        ok("font-weight: 700" in rule, "styles.css .cp.cp-t%s 글자 두께 700" % n)
+        ok("font-weight: 600" in rule, "styles.css .cp.cp-t%s 글자 두께 600(옅게)" % n)
         ok("height" not in rule, "styles.css .cp.cp-t%s 높이/줄높이 미변경" % n)
-        ok(".day-head .cp-line.cp-t%s" % n in css, "styles.css 상세 모달 .cp-line.cp-t%s 같은 색" % n)
+        m_modal = re.search(r"\.day-head \.cp-line\.cp-t%s\s*\{([^}]*)\}" % n, css)
+        modal_rule = m_modal.group(1) if m_modal else ""
+        ok("color: var(--cp-t%s-strong)" % n in modal_rule, "styles.css 상세 모달 .cp-line.cp-t%s 진한 같은 계열 색" % n)
+    m_cp = re.search(r"\.cal-cell \.cp\s*\{([^}]*)\}", css)
+    cp_rule = m_cp.group(1) if m_cp else ""
+    ok("text-align: center" in cp_rule, "styles.css .cal-cell .cp 가로 가운데 정렬")
+    ok("font-size: 8.5px" in cp_rule, "styles.css .cal-cell .cp 모바일 글자 8.5px")
+    ok("line-height: 1.2" in cp_rule, "styles.css .cal-cell .cp 줄높이 1.2 고정")
+    ok("@media (min-width: 640px)" in css and ".cal-cell .cp { font-size: 9px; }" in css, "styles.css 데스크톱 .cp 글자 9px")
     ok("class=\"cp cp-t' + cp.centerTeam" in app, "app.js 달력 센터 당직팀에 cp-t 클래스")
     ok("state.settings.mode === 'office'" in app and "background:var(--cp-t1)" in app, "app.js 상황실 범례에 팀별 색 힌트")
+
+    # v14 — 기준 대비 부족 시간 안내 · 근무일수 요약 당직 카드
+    ok("dutyShiftDays" in calc and "if (r.shift === '당') dutyShiftDays++;" in calc, "calc.js 당직 일수(dutyShiftDays) 집계")
+    ok("res.dutyShiftDays" in app and 'count-box duty' in app, "app.js 근무일수 요약에 당직 카드")
+    ok('<div class="t">당직</div>' in app, "app.js 당직 카드 라벨")
+    ok("ot-deficit" in app and "기준 대비 -" in app and "초과수당 시작까지 " in app and "추가근무 필요" in app, "app.js 기준 대비 부족 시간 안내 문구")
+    ok("res.overtimeMin < 0" in app, "app.js 초과근무 음수일 때만 부족 안내")
+    ok("--ot-deficit-bg: #FFF4E5" in light_block and "--ot-deficit-ink: #8A4308" in light_block, "styles.css 부족 시간 안내 라이트 색")
+    ok("--ot-deficit-ink: #FDBA74" in dark_block, "styles.css 부족 시간 안내 다크 색")
+    ok('.ot-deficit-main' in css and '.ot-deficit-sub' in css, "styles.css 부족 시간 안내 스타일")
+    ok('.count-box.duty .n { color: var(--c-duty); }' in css, "styles.css 당직 카드 색(--c-duty)")
+    ok('grid-template-columns: repeat(5, minmax(0, 1fr))' in css, "styles.css 근무일수 요약 데스크톱 5칸")
+    ok('.count-box.duty, .count-box.holiday { grid-column: span 3; }' in css, "styles.css 근무일수 요약 모바일 3+2 배치")
 
     print("\n■ 정적 점검(서비스 워커·버전 표기)")
     if failures:

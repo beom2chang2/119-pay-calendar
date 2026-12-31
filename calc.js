@@ -690,13 +690,14 @@
     });
 
     var basicWorkDays = dates.filter(function (d) { return !isWeekend(d) && !holidays[d]; }).length;
-    var dayShiftDays = 0, nightShiftDays = 0, holidayWorkDays = 0, nightDays = 0;
+    var dayShiftDays = 0, nightShiftDays = 0, dutyShiftDays = 0, holidayWorkDays = 0, nightDays = 0;
     var baseWorkMin = 0, lostMin = 0, jointMin = 0, extraMin = 0, totalWorkedMin = 0;
     var leaveDays = 0, partialCreditMin = 0;
 
     days.forEach(function (r) {
       if (r.shift === '주') dayShiftDays++;
       if (r.shift === '야') nightShiftDays++;
+      if (r.shift === '당') dutyShiftDays++;
       holidayWorkDays += r.holidayWork;
       if (r.nightHours) nightDays++;
       baseWorkMin += r.baseMin;
@@ -720,7 +721,7 @@
       return {
         year: year, month: month, mode: mode, rateYear: rateYear, rank: ctx.rank || '',
         days: days, basicWorkDays: basicWorkDays,
-        dayShiftDays: 0, nightShiftDays: 0, holidayWorkDays: 0, nightDays: 0, nightHours: 0,
+        dayShiftDays: 0, nightShiftDays: 0, dutyShiftDays: 0, holidayWorkDays: 0, nightDays: 0, nightHours: 0,
         baseWorkMin: 0, lostMin: 0, jointMin: 0, extraMin: totalOt, totalWorkedMin: totalOt,
         leaveDays: 0, partialCreditMin: 0, totalDeductMin: 0, overtimeMin: totalOt, overtimeHours: 0,
         pay: { overtime: 0, night: 0, holiday: 0, total: estimated },
@@ -740,7 +741,7 @@
     return {
       year: year, month: month, mode: mode, rateYear: rateYear, rank: ctx.rank || '',
       days: days, basicWorkDays: basicWorkDays,
-      dayShiftDays: dayShiftDays, nightShiftDays: nightShiftDays,
+      dayShiftDays: dayShiftDays, nightShiftDays: nightShiftDays, dutyShiftDays: dutyShiftDays,
       holidayWorkDays: holidayWorkDays, nightDays: nightDays, nightHours: nightHours,
       baseWorkMin: baseWorkMin, lostMin: lostMin, jointMin: jointMin, extraMin: extraMin,
       totalWorkedMin: totalWorkedMin, leaveDays: leaveDays, partialCreditMin: partialCreditMin,

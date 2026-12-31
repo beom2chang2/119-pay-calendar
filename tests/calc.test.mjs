@@ -296,6 +296,7 @@ section('3. 휴일근무 — 09:00~18:00 무결근 1일 + 480분 / 1분이라도
   const base = C.computeMonth(2027, 1, ctxOf('office', 3, {}));
   eq(base.basicWorkDays, 20, '3팀 1월 기본근무일수 20일');
   eq(base.holidayWorkDays, 3, '3팀 1월 기본 휴일근무 3일(01-02 당직, 01-09·01-17 주간)');
+  eq(base.dutyShiftDays, 1, '3팀 1월 당직 1일(01-02 3조 당비비 당직)');
   eq(base.nightDays, 8, '3팀 1월 야간 인정 8일(야간 7 + 01-02 당직 1)');
   eq(base.nightHours, 64, '3팀 1월 야간 인정 64시간');
   eq(base.baseWorkMin, 11520, '3팀 1월 기본근무 1440 + 7×540 + 7×900 = 11520분');
@@ -352,6 +353,7 @@ section('5. 월간 요약·수당 — 2027년 1월 상황실 1팀(소방교, 결
   eq(res.basicWorkDays, 20, '기본근무일수 20일(1월 평일 21일 − 신정 1일)');
   eq(res.dayShiftDays, 7, '주간 7일(01-07,11,15,19,23,27,31)');
   eq(res.nightShiftDays, 6, '야간 6일(01-08,12,16,20,24,28)');
+  eq(res.dutyShiftDays, 1, '당직 1일(01-03 전환기 3조 당비비 당직)');
   eq(res.holidayWorkDays, 3, '휴일근무 3일(01-03 당직, 01-23·01-31 주간)');
   eq(res.nightDays, 7, '야간 인정 7일(야간 6 + 당직 1)');
   eq(res.nightHours, 56, '야간 인정시간 56시간');
@@ -471,6 +473,7 @@ section('7. 내근(desk) 모드 — 09시 이전·18시 이후, 10 + MIN(45, FLO
   // 월간 내근 요약의 주간·야간 일수는 기존처럼 0
   eq(res.dayShiftDays, 0, '내근 월간 요약 dayShiftDays 0 유지');
   eq(res.nightShiftDays, 0, '내근 월간 요약 nightShiftDays 0 유지');
+  eq(res.dutyShiftDays, 0, '내근 월간 요약 dutyShiftDays 0 유지');
   eq(res.days[0].label, '휴무', '내근 월간 1일(신정) label 휴무');
   eq(res.days[3].label, '주간', '내근 월간 1월 4일 label 주간');
   eq(C.getShift('2027-01-04', 'desk', 1), '미', 'getShift(desk)는 기존처럼 미');
@@ -901,6 +904,7 @@ section('13. 4조 근무형태 — 주야비휴(기본) / 당비비비(당직 24
   const mon = C.computeMonth(2027, 1, ctxOf('office', 1, {}, { officeSchedule: dbbbDef }));
   eq(mon.dayShiftDays, 0, '당비비비 월간 주간 0일');
   eq(mon.nightShiftDays, 0, '당비비비 월간 야간 0일');
+  eq(mon.dutyShiftDays, 8, '당비비비 월간 당직 8일(01-03 전환기 포함)');
   eq(mon.nightDays, 8, '당비비비 월간 야간 인정 8일(당직 8일)');
   eq(mon.nightHours, 64, '당비비비 월간 야간 64시간');
   eq(mon.holidayWorkDays, 3, '당비비비 월간 휴일근무 3일(01-03·23·31)');
@@ -926,6 +930,41 @@ section('13. 4조 근무형태 — 주야비휴(기본) / 당비비비(당직 24
   const expSheets = C.buildExportSheets(expState, 2027, 1);
   deepEq(expSheets[0].rows[1], [1, '소방교', '', '2027-01-07', '연가', 2, '전일', 1440, 960], '당비비비 내보내기 — 당직 전일 연가 행(2일·1440·960)');
   deepEq(expSheets[2].rows[1], [1, '', '', 0, 3, 3, 56], '당비비비 내보내기 — 시스템 업로드(실적 3h·휴일 3일·야간 56h)');
+}
+
+/* ================================================================== *
+ * 14. v14 — 당직 일수(dutyShiftDays) · 기준 대비 부족 시간(수당은 0원 유지)
+ * ================================================================== */
+section('14. v14 — 당직 일수(dutyShiftDays) · 기준 대비 부족 시간');
+{
+  // 2027-01 4조 1팀(전환기): 01-03 3조 당비비 당직 1일
+  const jan1 = C.computeMonth(2027, 1, ctxOf('office', 1, {}));
+  eq(jan1.dutyShiftDays, 1, '4조 1팀 1월 전환기 당직 1일');
+  eq(jan1.overtimeMin, 0, '4조 1팀 1월 초과근무 0분');
+  // 3조 1팀 2027-01: 당직 10일 (주간·야간 0일 그대로)
+  const cen1 = C.computeMonth(2027, 1, ctxOf('center', 1, {}));
+  eq(cen1.dutyShiftDays, 10, '3조 1팀 1월 당직 10일');
+  eq(cen1.dayShiftDays, 0, '3조 월간 주간 0일');
+  eq(cen1.nightShiftDays, 0, '3조 월간 야간 0일');
+  // 4조 당비비비 1팀 2027-02: 당직 7일
+  const dbbbDef = { anchorDate: '2027-01-05', offsets: [2, 1, 0, 3], pattern: 'dbbb' };
+  const febD = C.computeMonth(2027, 2, ctxOf('office', 1, {}, { officeSchedule: dbbbDef }));
+  eq(febD.dutyShiftDays, 7, '당비비비 1팀 2월 당직 7일');
+
+  // 2027-04 4조 3팀: 기준보다 1020분 부족 → 초과근무 -1020분, 시간 0, 수당 0원 유지
+  const apr3 = C.computeMonth(2027, 4, ctxOf('office', 3, {}));
+  eq(apr3.totalWorkedMin - apr3.totalDeductMin, -1020, '4월 3팀 기준 대비 -1020분(17시간 부족)');
+  eq(apr3.overtimeMin, -1020, '4월 3팀 초과근무 -1020분(음수 유지)');
+  eq(apr3.overtimeHours, 0, '4월 3팀 초과근무 시간 0');
+  eq(apr3.pay.overtime, 0, '4월 3팀 초과근무수당 0원 유지');
+  eq(apr3.dutyShiftDays, 0, '4월 3팀 주야비휴 당직 0일');
+  eq(C.minutesToText(-apr3.overtimeMin), '17시간', '부족 시간 문구 17시간');
+  // 양수인 달(2027-04 4조 1팀)은 초과근무 480분·8시간, 기존 그대로
+  const apr1 = C.computeMonth(2027, 4, ctxOf('office', 1, {}));
+  eq(apr1.overtimeMin, 480, '4월 1팀 초과근무 480분');
+  eq(apr1.overtimeHours, 8, '4월 1팀 초과근무 8시간');
+  eq(apr1.pay.overtime, 100670, '4월 1팀 초과근무수당 8 × 12,584 = 100,672 → 100,670원');
+  ok(apr1.overtimeMin >= 0, '4월 1팀은 부족 안내 대상 아님');
 }
 
 /* ================================================================== *

@@ -74,6 +74,8 @@
   has(sum1, '303450', '휴일수당 303,450원');
   has(sum1, '20일', '기본근무일수 20일');
   has(sum1, '3일', '휴일근무 3일');
+  has(E('summarySection'), 'count-box duty"><div class="n">1일</div><div class="t">당직</div>', '근무일수 요약에 당직 1일 카드(2027-01 1팀 전환기 당직 01-03)');
+  hasNot(E('summarySection'), '기준 대비', '초과근무 0분인 달에는 부족 시간 안내 없음');
   has(E('summarySection'), '초과근무 인정', '초과근무 인정 줄');
   has(E('summarySection'), '참고용', '면책 안내');
   has(E('leaveSection'), '부여', '연차 부여'); has(E('leaveSection'), '잔여', '연차 잔여');
@@ -307,7 +309,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v13', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v14', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -979,6 +981,26 @@
   has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', '근무형태 없는 예전 저장값 → 주야비휴로 표시');
   App.setTeam(1);
   ok(S().settings.officeSchedule.pattern === 'jybh', '보충된 jybh가 저장에도 반영');
+
+  console.log('\n■ UI 14. v14 — 기준 대비 부족 시간 안내 · 근무일수 요약 당직 카드');
+  // 2027년 4월 4조 3팀: 초과근무 -1020분(17시간 부족) → 수당 0원 유지 + 부족 시간 안내
+  switchTab('office'); App.setTeam(3); App.jumpMonth(2027, 4);
+  var sumDef = E('summarySection')._html;
+  has(E('summarySection'), 'ot-deficit', '초과근무 음수인 달에 부족 시간 안내 상자');
+  has(E('summarySection'), '기준 대비 -17시간 부족', '기준 대비 -17시간 부족 배지');
+  has(E('summarySection'), '초과수당 시작까지 17시간 0분 추가근무 필요', '추가근무 필요 시간 안내');
+  has(E('summarySection'), '0시간 (기준 대비 1020분 부족)', '초과근무 인정 줄은 부족 분을 안내');
+  has(E('summarySection'), '<div class="label">초과근무수당</div><div class="value">0원</div>', '초과근무수당은 0원 유지');
+  has(E('summarySection'), 'count-box duty"><div class="n">0일</div><div class="t">당직</div>', '당직이 없는 달에도 당직 0일 카드 표시');
+  // 2027년 4월 4조 1팀: 초과근무 +480분 → 부족 안내 없음, 기존 표시 유지
+  App.setTeam(1);
+  hasNot(E('summarySection'), 'ot-deficit', '초과근무가 양수인 달에는 부족 안내 없음');
+  has(E('summarySection'), '8시간 (480분)', '초과근무 인정 기존 표시 유지(4월 1팀)');
+  has(E('summarySection'), 'count-box duty"><div class="n">0일</div><div class="t">당직</div>', '4조 주야비휴 달의 당직 0일 카드');
+  // 3조 1팀 1월: 당직 10일
+  switchTab('center'); App.setTeam(1); App.jumpMonth(2027, 1);
+  has(E('summarySection'), 'count-box duty"><div class="n">10일</div><div class="t">당직</div>', '3조 1팀 1월 당직 10일 카드');
+  switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
 
   console.log('\n================================================');
   console.log('UI 통과 ' + passed + '건' + (failed ? ', 실패 ' + failed + '건' : ''));
