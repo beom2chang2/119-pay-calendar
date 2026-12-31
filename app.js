@@ -12,6 +12,21 @@
   var COLOR_KEYS = [['day', '주간근무'], ['night', '야간근무'], ['duty', '당직근무'], ['leave', '복무·휴가'], ['standby', '대기·추가근무']];
   var TEAM_KEYS = [['t1', '센터 1팀'], ['t2', '센터 2팀'], ['t3', '센터 3팀']];
 
+  /* v19 — 상단 근무 탭(4조·3조·내근) 순서. ⚙ 설정 → 근무 탭 순서에서 바꾸고 state.settings.modeOrder에 저장합니다. */
+  var MODE_LABELS = { office: '4조', center: '3조', desk: '내근' };
+  var DEFAULT_MODE_ORDER = ['office', 'center', 'desk'];
+  /* 'office'·'center'·'desk'가 각각 정확히 1번씩 들어 있는 배열인지 확인. 누락·중복·잘못된 값이면 기본 순서로 보정합니다. */
+  function normalizeModeOrder(arr) {
+    if (!Array.isArray(arr) || arr.length !== DEFAULT_MODE_ORDER.length) return DEFAULT_MODE_ORDER.slice();
+    for (var i = 0; i < DEFAULT_MODE_ORDER.length; i++) {
+      if (typeof arr[i] !== 'string' || DEFAULT_MODE_ORDER.indexOf(arr[i]) < 0 || arr.indexOf(arr[i]) !== i) return DEFAULT_MODE_ORDER.slice();
+    }
+    return arr.slice();
+  }
+  function modeOrderJoined(order) {
+    return normalizeModeOrder(order).map(function (m) { return MODE_LABELS[m]; }).join(' · ');
+  }
+
   /* v18 — 화면 테마 4종(기본 charcoal 다크). 근무 색상·팀 색상은 테마와 독립적으로 관리합니다. */
   var THEMES = ['charcoal', 'forest', 'ivory', 'white'];
   var DEFAULT_THEME = 'charcoal';
@@ -85,6 +100,7 @@
         mode: 'office',
         team: 1,
         teams: { office: 1, center: 1 },
+        modeOrder: DEFAULT_MODE_ORDER.slice(),
         rank: DEFAULT_RANK,
         theme: DEFAULT_THEME,
         rateYear: 2027,
@@ -110,9 +126,13 @@
       var s = JSON.parse(raw);
       if (!s || typeof s !== 'object') return d;
       var prevTheme = (s.settings && typeof s.settings === 'object') ? s.settings.theme : undefined;
+      var rawModeOrder = (s.settings && typeof s.settings === 'object') ? s.settings.modeOrder : undefined;
       s.settings = Object.assign(d.settings, s.settings || {});
       // 저장된 계급이 목록에 없는 값이면 기본 계급으로 되돌립니다. 새 사용자(저장값 없음)만 기본 계급입니다.
       if (C.RANKS.indexOf(s.settings.rank) < 0) s.settings.rank = DEFAULT_RANK;
+      // v19: 근무 탭 순서 — 없거나 누락·중복·잘못된 값이면 기본 순서 ['office', 'center', 'desk']로 보정합니다.
+      s.settings.modeOrder = normalizeModeOrder(s.settings.modeOrder);
+      var modeOrderFixed = JSON.stringify(rawModeOrder) !== JSON.stringify(s.settings.modeOrder);
       s.settings.teams = Object.assign({ office: 1, center: 1 }, s.settings.teams || {});
       s.settings.rates = s.settings.rates && typeof s.settings.rates === 'object' ? s.settings.rates : d.settings.rates;
       ['2026', '2027'].forEach(function (y) {
@@ -127,6 +147,7 @@
       //      직접 바꾼 근무 색상·팀 색상과 기록·계급·팀·순환 기준은 그대로 둡니다.
       var migrated = migrateLegacyTheme(s.settings, prevTheme);
       if (migrateLegacyNightColor(s.settings)) migrated = true;
+      if (modeOrderFixed) migrated = true;
       if (migrated) {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); } catch (e) {}
       }
@@ -324,7 +345,28 @@
   /* ------------------------------------------------------------------ *
    * 렌더: 헤더 영역 (탭·팀·월)
    * ------------------------------------------------------------------ */
+  /* 상단 #modeTabs 안의 <button data-mode> 3개를 state.settings.modeOrder 순서로 실제 DOM 재배치합니다.
+     (CSS order가 아니라 DOM 순서를 바꿔 키보드 탭 이동 순서도 화면과 같게 유지) */
+  function applyModeOrder() {
+    var nav = $('modeTabs');
+    if (!nav) return;
+    var order = normalizeModeOrder(state.settings.modeOrder);
+    var tabs = nav.querySelectorAll('button');
+    var byMode = {}, current = [];
+    Array.prototype.forEach.call(tabs, function (b) {
+      var m = b.getAttribute ? b.getAttribute('data-mode') : null;
+      if (m && MODE_LABELS[m] && !byMode[m]) { byMode[m] = b; current.push(m); }
+    });
+    if (current.length !== order.length) return;
+    var same = true;
+    for (var i = 0; i < order.length; i++) if (current[i] !== order[i]) { same = false; break; }
+    if (same) return;
+    for (var j = 0; j < order.length; j++) {
+      if (typeof nav.appendChild === 'function') nav.appendChild(byMode[order[j]]);
+    }
+  }
   function renderTabs() {
+    applyModeOrder();
     var tabs = $('modeTabs').querySelectorAll('button');
     Array.prototype.forEach.call(tabs, function (b) {
       var on = b.getAttribute('data-mode') === state.settings.mode;
@@ -1238,6 +1280,28 @@
       '<div class="field"><span class="lbl">&nbsp;</span><button type="button" class="btn" onclick="App.addRateYear()">연도 추가</button></div></div>' +
       '</form>';
 
+    // 1-1) 근무 탭 순서 (v19) — 상단 4조 · 3조 · 내근 탭이 보이는 순서. 버튼(▲▼)으로 바꾸고 바로 저장합니다.
+    var mo = normalizeModeOrder(s.modeOrder);
+    html += '<div class="settings-block" id="modeOrderBlock">' +
+      '<h3>근무 탭 순서</h3>' +
+      '<p class="hint">상단의 <b>4조 · 3조 · 내근</b> 탭이 보이는 순서입니다. 자주 쓰는 근무 형태를 맨 앞으로 옮겨 두면 앱을 열자마자 편해요. 순서는 이 기기에 자동 저장됩니다.</p>' +
+      '<div class="mode-order-preview" id="modeOrderPreview" aria-hidden="true">' +
+      mo.map(function (m) { return '<span class="mo-tab' + (m === s.mode ? ' on' : '') + '">' + esc(MODE_LABELS[m]) + '</span>'; }).join('') +
+      '</div>' +
+      '<ol class="mode-order-list">' +
+      mo.map(function (m, mi) {
+        var upOff = mi === 0, downOff = mi === mo.length - 1;
+        return '<li class="mo-row" data-mode="' + m + '">' +
+          '<span class="mo-num">' + (mi + 1) + '</span>' +
+          '<span class="mo-name">' + esc(MODE_LABELS[m]) + '</span>' +
+          '<span class="mo-actions">' +
+          '<button type="button" class="btn sm mo-btn" data-dir="up" onclick="App.moveModeOrder(\'' + m + '\', -1)" aria-label="' + esc(MODE_LABELS[m]) + ' 위로"' + (upOff ? ' disabled' : '') + '>▲</button>' +
+          '<button type="button" class="btn sm mo-btn" data-dir="down" onclick="App.moveModeOrder(\'' + m + '\', 1)" aria-label="' + esc(MODE_LABELS[m]) + ' 아래로"' + (downOff ? ' disabled' : '') + '>▼</button>' +
+          '</span></li>';
+      }).join('') +
+      '</ol>' +
+      '<div class="btn-row"><button type="button" class="btn" onclick="App.resetModeOrder()">기본 순서 복원</button></div></div>';
+
     // 1-2) 근무표 순환 기준 (3조 당비비 · 4조 주야비휴/당비비비)
     var cs = C.normalizeCenterSchedule(s.centerSchedule);
     var os = C.normalizeOfficeSchedule(s.officeSchedule);
@@ -1342,7 +1406,10 @@
     html += '<div class="settings-block"><h3>데이터 초기화</h3><p class="hint">모든 기록(일정·복무·추가근무·설정)이 이 브라우저에서 삭제됩니다. 되돌릴 수 없어요.</p>' +
       '<button type="button" class="btn danger" onclick="App.resetAll()">전체 초기화</button></div>';
 
-    $('modalBody').innerHTML = html;
+    var mBody = $('modalBody');
+    var keepScroll = mBody ? (+mBody.scrollTop || 0) : 0;
+    mBody.innerHTML = html;
+    if (mBody && keepScroll) { try { mBody.scrollTop = keepScroll; } catch (e) { } }
   }
 
   function openSettings() { schedDraftPattern = null; renderSettings(); openModal('설정'); }
@@ -1589,6 +1656,24 @@
     });
   }
 
+  // ---- 근무 탭 순서(4조·3조·내근) — 위/아래 이동 · 기본 순서 복원 (v19) ----
+  function moveModeOrder(mode, dir) {
+    dir = +dir;
+    if (dir !== -1 && dir !== 1) return;
+    var order = normalizeModeOrder(state.settings.modeOrder);
+    var i = order.indexOf(mode), j = i + dir;
+    if (i < 0 || j < 0 || j >= order.length) return;
+    var t = order[i]; order[i] = order[j]; order[j] = t;
+    state.settings.modeOrder = order;
+    save(); render(); renderSettings();
+    toast('근무 탭 순서: ' + modeOrderJoined(order));
+  }
+  function resetModeOrder() {
+    state.settings.modeOrder = DEFAULT_MODE_ORDER.slice();
+    save(); render(); renderSettings();
+    toast('근무 탭 순서를 기본(' + modeOrderJoined(DEFAULT_MODE_ORDER) + ')으로 되돌렸습니다');
+  }
+
   function addExtraHoliday(evt) {
     evt.preventDefault();
     var date = $('hDate').value;
@@ -1750,6 +1835,7 @@
     saveDisplaySettings: saveDisplaySettings, resetColors: resetColors, setTheme: setTheme,
     setShiftColor: setShiftColor, setTeamColor: setTeamColor, resetTeamColors: resetTeamColors, resetAllColors: resetAllColors,
     saveScheduleSettings: saveScheduleSettings, resetSchedules: resetSchedules, setOfficePattern: setOfficePattern,
+    moveModeOrder: moveModeOrder, resetModeOrder: resetModeOrder,
     addExtraHoliday: addExtraHoliday, removeExtraHoliday: removeExtraHoliday,
     exportXlsx: exportXlsx, exportCsvAll: exportCsvAll, exportBackup: exportBackup, pickImport: pickImport, resetAll: resetAll,
     checkForUpdate: checkForUpdate
@@ -1790,7 +1876,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v18';
+  var APP_VERSION = 'v19';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;

@@ -309,7 +309,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v18', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v19', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -1196,6 +1196,129 @@
   ok(cells18.length === 31 && aligned18 === 31, 'v18 2027-01 31일 모두 배지 자리 바로 뒤 센N팀(.cp) — 빈 배지 스페이서 유지: ' + aligned18 + '/31');
   E('modalClose')._listeners.click[0]();
   App.jumpMonth(2027, 1);
+
+  console.log('\n■ UI 18. v19 — 근무 탭 순서(4조·3조·내근) 설정 · 상단 탭 재배치 · 저장');
+  function tabOrder() {
+    return E('modeTabs').querySelectorAll('button').map(function (b) { return b.getAttribute('data-mode'); }).join(',');
+  }
+  function tabSel() {
+    return E('modeTabs').querySelectorAll('button').filter(function (b) { return b.getAttribute('aria-selected') === 'true'; }).map(function (b) { return b.getAttribute('data-mode'); }).join(',');
+  }
+  function moPreview() {
+    var h = txt(E('modalBody'));
+    var i = h.indexOf('id="modeOrderPreview"');
+    if (i < 0) return '';
+    var seg = h.slice(i, h.indexOf('</div>', i));
+    var out = [], re = /<span class="mo-tab([^"]*)">([^<]*)<\/span>/g, m;
+    while ((m = re.exec(seg))) out.push(m[2] + (m[1].indexOf('on') >= 0 ? '*' : ''));
+    return out.join('|');
+  }
+  function moRowsHtml() {
+    var h = txt(E('modalBody'));
+    var i = h.indexOf('<ol class="mode-order-list">');
+    if (i < 0) return [];
+    var seg = h.slice(i, h.indexOf('</ol>', i));
+    return seg.split('<li class="mo-row"').slice(1);
+  }
+  function moModes() {
+    return moRowsHtml().map(function (r) { var m = /data-mode="([a-z]+)"/.exec(r); return m ? m[1] : ''; }).join(',');
+  }
+  function moNums() {
+    return moRowsHtml().map(function (r) { var m = /<span class="mo-num">(\d+)<\/span>/.exec(r); return m ? m[1] : ''; }).join(',');
+  }
+  function moRowDisabled(r) {
+    var up = /data-dir="up"[^>]*disabled/.test(r) || /disabled[^>]*data-dir="up"/.test(r);
+    var down = /data-dir="down"[^>]*disabled/.test(r) || /disabled[^>]*data-dir="down"/.test(r);
+    return (up ? 'U' : '-') + (down ? 'D' : '-');
+  }
+  // 기본 상태 — 저장값·상단 탭 DOM 순서 모두 4조·3조·내근
+  ok(S().settings.modeOrder.join(',') === 'office,center,desk', 'v19 기본 저장값 modeOrder = office,center,desk');
+  ok(tabOrder() === 'office,center,desk', 'v19 기본 상단 탭 DOM 순서 4조·3조·내근');
+  ok(tabSel() === 'office', 'v19 기본 선택 탭은 4조');
+  // 설정 화면의 '근무 탭 순서' 구획
+  E('btnSettings')._listeners.click[0]();
+  has(E('modalBody'), '<h3>근무 탭 순서</h3>', 'v19 설정에 근무 탭 순서 구획');
+  has(E('modalBody'), 'id="modeOrderPreview"', 'v19 상단 탭 미니 미리보기 줄');
+  ok(moPreview() === '4조*|3조|내근', 'v19 미리보기 = 4조(선택 강조)·3조·내근 순서: ' + moPreview());
+  ok(moModes() === 'office,center,desk', 'v19 순서 행 = 4조·3조·내근 순서');
+  ok(moNums() === '1,2,3', 'v19 순서 행 번호 1·2·3');
+  has(moRowsHtml()[0], '>' + '4조</span>', 'v19 첫 행 이름 4조');
+  ok(moRowsHtml().map(moRowDisabled).join('|') === 'U-|--|-D', 'v19 첫 행 ▲ 비활성·마지막 행 ▼ 비활성: ' + moRowsHtml().map(moRowDisabled).join('|'));
+  has(E('modalBody'), 'App.moveModeOrder(\'office\', -1)', 'v19 ▲ 버튼 → App.moveModeOrder(office, -1)');
+  has(E('modalBody'), 'App.moveModeOrder(\'office\', 1)', 'v19 ▼ 버튼 → App.moveModeOrder(office, 1)');
+  has(E('modalBody'), 'App.resetModeOrder()">기본 순서 복원</button>', 'v19 기본 순서 복원 버튼');
+  // ▼ — 4조(office)를 아래로 → 3조 · 4조 · 내근
+  App.moveModeOrder('office', 1);
+  ok(S().settings.modeOrder.join(',') === 'center,office,desk', 'v19 4조 ▼ → 저장 순서 center,office,desk');
+  ok(tabOrder() === 'center,office,desk', 'v19 4조 ▼ → 상단 탭 DOM 순서 3조·4조·내근');
+  ok(tabSel() === 'office', 'v19 순서를 바꿔도 선택 탭(4조) 유지');
+  ok(S().settings.mode === 'office', 'v19 순서 변경은 현재 근무 모드를 바꾸지 않음');
+  ok(moPreview() === '3조|4조*|내근', 'v19 바뀐 미리보기 3조·4조(선택)·내근: ' + moPreview());
+  ok(moModes() === 'center,office,desk' && moNums() === '1,2,3', 'v19 바뀐 행 순서 3조·4조·내근 · 번호 1·2·3');
+  ok(moRowsHtml().map(moRowDisabled).join('|') === 'U-|--|-D', 'v19 바뀐 행 비활성 상태: ' + moRowsHtml().map(moRowDisabled).join('|'));
+  has(E('toast'), '근무 탭 순서: 3조 · 4조 · 내근', 'v19 순서 변경 토스트');
+  // ▲ — 내근을 위로 → 3조 · 내근 · 4조
+  App.moveModeOrder('desk', -1);
+  ok(S().settings.modeOrder.join(',') === 'center,desk,office' && tabOrder() === 'center,desk,office', 'v19 내근 ▲ → 3조·내근·4조');
+  // 경계·잘못된 입력은 무시
+  App.moveModeOrder('center', -1);
+  ok(tabOrder() === 'center,desk,office', 'v19 첫 탭 ▲은 무시');
+  App.moveModeOrder('office', 1);
+  ok(tabOrder() === 'center,desk,office', 'v19 마지막 탭 ▼는 무시');
+  App.moveModeOrder('nope', 1); App.moveModeOrder('office', 2); App.moveModeOrder('office', 0);
+  ok(S().settings.modeOrder.join(',') === 'center,desk,office', 'v19 없는 모드·잘못된 방향은 무시');
+  // 순서를 바꾼 뒤에도 탭 전환은 그대로 동작
+  switchTab('desk');
+  ok(S().settings.mode === 'desk' && tabSel() === 'desk', 'v19 순서 변경 후 3조 탭 클릭 → 내근 모드 전환');
+  switchTab('office');
+  ok(S().settings.mode === 'office' && tabSel() === 'office', 'v19 다시 4조 탭 클릭 → 4조 모드');
+  // 재로드(백업 불러오기 = loadState) 후에도 순서 유지
+  var v19Before = JSON.parse(JSON.stringify(S()));
+  E('importFile')._listeners.change[0]({ target: { files: [{ _state: JSON.parse(JSON.stringify(v19Before)) }] } });
+  answerAsk(true);
+  ok(S().settings.modeOrder.join(',') === 'center,desk,office' && tabOrder() === 'center,desk,office', 'v19 재로드 후에도 바뀐 순서 유지');
+  E('btnSettings')._listeners.click[0]();
+  ok(moModes() === 'center,desk,office', 'v19 재로드 후 설정 행 순서도 유지');
+  // 잘못된 저장값 보정 — 누락·중복·잘못된 값·문자열이면 기본 순서로
+  function importWithModeOrder(bad) {
+    var st = JSON.parse(JSON.stringify(v19Before));
+    if (bad === undefined) delete st.settings.modeOrder; else st.settings.modeOrder = bad;
+    E('importFile')._listeners.change[0]({ target: { files: [{ _state: st }] } });
+    answerAsk(true);
+  }
+  importWithModeOrder(undefined);
+  ok(S().settings.modeOrder.join(',') === 'office,center,desk' && tabOrder() === 'office,center,desk', 'v19 modeOrder 누락 → 기본 순서 보정');
+  importWithModeOrder(['office', 'office', 'desk']);
+  ok(S().settings.modeOrder.join(',') === 'office,center,desk' && tabOrder() === 'office,center,desk', 'v19 modeOrder 중복 → 기본 순서 보정');
+  importWithModeOrder(['office', 'center']);
+  ok(S().settings.modeOrder.join(',') === 'office,center,desk', 'v19 modeOrder 길이 부족(누락) → 기본 순서 보정');
+  importWithModeOrder(['office', 'center', 'desk', 'desk']);
+  ok(S().settings.modeOrder.join(',') === 'office,center,desk', 'v19 modeOrder 길이 초과 → 기본 순서 보정');
+  importWithModeOrder(['office', 'center', 'night']);
+  ok(S().settings.modeOrder.join(',') === 'office,center,desk', 'v19 modeOrder 잘못된 값 → 기본 순서 보정');
+  importWithModeOrder('office,center,desk');
+  ok(S().settings.modeOrder.join(',') === 'office,center,desk', 'v19 modeOrder 문자열 → 기본 순서 보정');
+  importWithModeOrder(null);
+  ok(S().settings.modeOrder.join(',') === 'office,center,desk', 'v19 modeOrder null → 기본 순서 보정');
+  // 보정해도 다른 저장 데이터는 그대로
+  ok(S().settings.theme === v19Before.settings.theme && S().settings.rank === v19Before.settings.rank &&
+     S().settings.officeSchedule.anchorDate === v19Before.settings.officeSchedule.anchorDate &&
+     JSON.stringify(S().settings.extraHolidays) === JSON.stringify(v19Before.settings.extraHolidays) &&
+     JSON.stringify(S().data) === JSON.stringify(v19Before.data), 'v19 modeOrder 보정이 테마·계급·순환 기준·공휴일·기록을 건드리지 않음');
+  ok(S().settings.mode === 'office', 'v19 백업 복원 후 현재 모드 유지');
+  // 유효한 사용자 순서는 백업 복원에서도 유지
+  importWithModeOrder(['desk', 'office', 'center']);
+  ok(S().settings.modeOrder.join(',') === 'desk,office,center' && tabOrder() === 'desk,office,center', 'v19 유효한 사용자 순서는 복원 후에도 유지');
+  ok(tabSel() === 'office', 'v19 순서 변경 후에도 선택 탭(4조) aria-selected 유지');
+  // 기본 순서 복원
+  E('btnSettings')._listeners.click[0]();
+  App.resetModeOrder();
+  ok(S().settings.modeOrder.join(',') === 'office,center,desk' && tabOrder() === 'office,center,desk', 'v19 기본 순서 복원 → 4조·3조·내근');
+  has(E('toast'), '기본(4조 · 3조 · 내근)', 'v19 기본 순서 복원 토스트');
+  ok(moModes() === 'office,center,desk' && moPreview() === '4조*|3조|내근', 'v19 기본 순서 복원 후 설정 화면도 기본 순서');
+  E('modalClose')._listeners.click[0]();
+  switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
+  ok(cellOf('2027-01-07').indexOf('<span class="badge shift-주">주간</span>') >= 0 && E('monthLabel').textContent === '2027년 1월', 'v19 순서 테스트 후 달력·월 표시 정상');
 
   console.log('\n================================================');
   console.log('UI 통과 ' + passed + '건' + (failed ? ', 실패 ' + failed + '건' : ''));

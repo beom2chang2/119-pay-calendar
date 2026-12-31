@@ -42,7 +42,14 @@
       setAttribute: function (k, v) { this._attrs[k] = String(v); },
       getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
       addEventListener: function (t, fn) { (this._listeners[t] = this._listeners[t] || []).push(fn); },
-      appendChild: function (c) { return c; },
+      appendChild: function (c) {
+        /* #modeTabs 에 버튼을 다시 붙이면 실제 DOM처럼 맨 뒤로 옮겨 순서를 바꿉니다. */
+        if (this.id === 'modeTabs' && g.__modeButtons && g.__modeButtons.indexOf(c) >= 0) {
+          g.__modeButtons.splice(g.__modeButtons.indexOf(c), 1);
+          g.__modeButtons.push(c);
+        }
+        return c;
+      },
       remove: function () {},
       click: function () {},
       closest: function () { return null; },
