@@ -1185,6 +1185,9 @@
   has(cellOf('2027-01-03'), 'cal-cell is-sun', 'v18 2027-01-03 일요일 칸 is-sun');
   has(cellOf('2027-01-02'), 'cal-cell is-sat', 'v18 2027-01-02 토요일 칸 is-sat');
   has(cellOf('2027-01-01'), 'is-holiday', 'v18 2027-01-01 신정 is-holiday');
+  has(cellOf('2027-01-01'), 'is-hol ', 'v18 2027-01-01 신정은 is-hol(붉은 날짜)');
+  hasNot(cellOf('2027-01-02'), 'is-hol ', 'v18 2027-01-02 토요일은 is-hol 아님(파란 날짜)');
+  hasNot(cellOf('2027-01-03'), 'is-hol ', 'v18 2027-01-03 일요일은 is-hol 아님(is-sun으로 붉은 날짜)');
   has(E('legend'), '<span class="cp-lg cp-t2">센2팀</span>', 'v18 범례 센2팀은 달력과 같은 --cp-t2 글자색');
   // 31일 전체 센N팀 정렬 — 모든 칸에 근무 배지(또는 shift-empty 스페이서) 바로 뒤 .cp
   var cells18 = cellsOf();

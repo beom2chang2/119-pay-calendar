@@ -392,6 +392,7 @@
       var cls = ['cal-cell'];
       if (dow === 0) cls.push('is-sun');
       if (dow === 6) cls.push('is-sat');
+      if (d.holidayLabel) cls.push('is-hol');
       if (d.isWeekend) cls.push('is-weekend');
       if (d.isHoliday) cls.push('is-holiday');
       if (d.date === today) cls.push('is-today');

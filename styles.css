@@ -251,8 +251,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .cal-cell.is-today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .cal-cell .top { display: flex; align-items: baseline; gap: 3px; width: 100%; padding: 0 2px; flex: none; }
 .cal-cell .dnum { font-size: 15px; font-weight: 600; line-height: 1.1; color: var(--text); }
-.cal-cell.is-sun .dnum, .cal-cell.is-holiday .dnum { color: var(--sun); }
-.cal-cell.is-sat:not(.is-holiday):not(.is-sun) .dnum { color: var(--sat); }
+.cal-cell.is-sun .dnum, .cal-cell.is-hol .dnum { color: var(--sun); }
+.cal-cell.is-sat:not(.is-hol):not(.is-sun) .dnum { color: var(--sat); }
 .cal-cell .hol { font-size: 9px; line-height: 1.1; color: var(--sun); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 
 /* 내 근무 배지 — 날짜 아래 가운데, 가능한 넓게, 주간·야간·당직 크기 통일 */
@@ -581,7 +581,8 @@ form.stack { display: grid; gap: 10px; }
 .theme-card .theme-head { display: flex; align-items: center; gap: 6px; padding-right: 26px; }
 .theme-card .theme-name { font-size: 13px; font-weight: 800; line-height: 1.25; }
 .theme-card .theme-tag { font-size: 10.5px; font-weight: 700; color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 0 5px; line-height: 1.5; }
-.theme-card .theme-check { position: absolute; top: 8px; right: 9px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.theme-card .theme-check { position: absolute; top: 8px; right: 9px; width: 18px; height: 18px; border-radius: 50%; background: transparent; color: transparent; font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.theme-card.on .theme-check { background: var(--accent); color: var(--accent-ink); }
 .theme-mini { display: block; padding: 6px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border); }
 .tm-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
 .tm-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 46px; padding: 2px 1px 11px; border-radius: 5px; background: var(--cal-weekday-bg); border: 1px solid var(--border); overflow: hidden; }
