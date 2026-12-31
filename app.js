@@ -170,7 +170,7 @@
     if (s.mode === 'center') return s.teams.center || 1;
     return s.teams.office || 1;
   }
-  // 근무표 순환 기준(센터·상황실) — 계산 함수에는 항상 이 묶음으로 넘깁니다.
+  // 근무표 순환 기준(3조·4조) — 계산 함수에는 항상 이 묶음으로 넘깁니다.
   function schedOf() {
     var s = state.settings;
     return { centerSchedule: s.centerSchedule, officeSchedule: s.officeSchedule };
@@ -290,7 +290,7 @@
   }
   function renderMonthLabel() { $('monthLabel').textContent = view.year + '년 ' + view.month + '월'; }
 
-  // 센터 순환 순서 안내 문구 (예: 2팀→3팀→1팀 순환)
+  // 3조 순환 순서 안내 문구 (예: 2팀→3팀→1팀 순환)
   function centerOrderText() {
     return C.normalizeCenterSchedule(state.settings.centerSchedule).order
       .map(function (t) { return t + '팀'; }).join('→') + ' 순환';
@@ -298,18 +298,22 @@
   function renderCounterpart() {
     var s = state.settings, mode = s.mode;
     var ym = view.year + '-' + pad2(view.month) + '-01';
-    var officeAnchor = C.normalizeOfficeSchedule(s.officeSchedule).anchorDate;
+    var os = C.normalizeOfficeSchedule(s.officeSchedule);
+    var officeAnchor = os.anchorDate;
+    var dbbb = os.pattern === 'dbbb';
     var txt;
     if (mode === 'office') {
       txt = ym < officeAnchor
-        ? '상황실 기준 · ' + officeAnchor + ' 전환 전이라 센터와 같은 3조 당비비(' + centerOrderText() + ')로 표시합니다'
-        : '상황실 기준 · 4조 주야비휴 · 달력의 작은 글씨는 센터 당직 팀';
+        ? '4조 기준 · ' + officeAnchor + ' 전환 전이라 3조와 같은 당비비(' + centerOrderText() + ')로 표시합니다'
+        : (dbbb
+          ? '4조 기준 · 당비비비(24시간 근무 후 3일 휴무) · 달력의 작은 글씨는 3조 당직팀'
+          : '4조 기준 · 주야비휴 · 달력의 작은 글씨는 3조 당직팀');
     } else if (mode === 'center') {
       txt = ym < officeAnchor
-        ? '센터 기준 · 3조 당비비 (' + centerOrderText() + ')'
-        : '센터 기준 · 3조 당비비 · 달력의 작은 글씨는 상황실 주간/야간 팀';
+        ? '3조 기준 · 당비비 (' + centerOrderText() + ')'
+        : '3조 기준 · 당비비 · 달력의 작은 글씨는 ' + (dbbb ? '4조 당직팀' : '4조 주간/야간 팀');
     } else {
-      txt = '내근 기준 · 평일은 주간(09:00~18:00) · 주말·공휴일은 휴무 · 날짜를 눌러 출근·퇴근을 기록하세요';
+      txt = '내근 · 평일은 주간(09:00~18:00) · 주말·공휴일은 휴무 · 날짜를 눌러 출근·퇴근을 기록하세요';
     }
     $('counterpart').textContent = txt;
   }
@@ -347,13 +351,13 @@
         }
         var cp = C.getCounterpart(d.date, mode, schedOf());
         if (cp.type === 'center') inner += '<span class="cp cp-t' + cp.centerTeam + '">센' + cp.centerTeam + '팀</span>';
-        else if (cp.type === 'office') inner += '<span class="cp">' + esc(cp.text.replace('상황실 ', '').replace(' / ', '·')) + '</span>';
+        else if (cp.type === 'office') inner += '<span class="cp">' + esc(cp.text.replace('4조 ', '').replace(' / ', '·')) + '</span>';
         var types = [];
         d.specs.forEach(function (s) { if (types.indexOf(s.type) < 0) types.push(s.type); });
         if (types.length) inner += '<span class="mini leave">' + esc(types.join('·')) + '</span>';
         if (d.extraMin > 0) inner += '<span class="mini standby">+' + esc(C.minutesToText(d.extraMin)) + '</span>';
       } else {
-        // 내근 기준: 평일은 '주간' 배지, 주말·공휴일은 투명 스페이서로 배지 자리만 지킵니다.
+        // 내근: 평일은 '주간' 배지, 주말·공휴일은 투명 스페이서로 배지 자리만 지킵니다.
         if (d.shift === '주') inner += '<span class="badge shift-주">주간</span>';
         else inner += '<span class="badge shift-empty" aria-hidden="true">&nbsp;</span>';
         if (d.desk) {
@@ -386,7 +390,7 @@
       html = items.map(function (it) {
         return '<span class="lg"><i class="sw" style="background:' + esc(it[1]) + '"></i>' + it[0] + '</span>';
       }).join('');
-      // 상황실 기준 달력의 작은 글씨(센터 당직 팀)는 팀별 글자색으로 구분됩니다.
+      // 4조 달력의 작은 글씨(3조 당직 팀)는 팀별 글자색으로 구분됩니다.
       if (state.settings.mode === 'office') {
         html += '<span class="lg"><i class="sw" style="background:var(--cp-t1)"></i>센1팀</span>' +
           '<span class="lg"><i class="sw" style="background:var(--cp-t2)"></i>센2팀</span>' +
@@ -425,7 +429,7 @@
       return;
     }
 
-    html += '<div class="sec-title"><h2>' + view.month + '월 예상 수당</h2><small>' + res.rateYear + '년 · ' + esc(s.rank) + ' · ' + esc(s.mode === 'office' ? '상황실 기준' : '센터 기준') + '</small></div>';
+    html += '<div class="sec-title"><h2>' + view.month + '월 예상 수당</h2><small>' + res.rateYear + '년 · ' + esc(s.rank) + ' · ' + esc(s.mode === 'office' ? '4조' : '3조') + '</small></div>';
     html += '<div class="hero"><div class="label">전체 수당 (초과 + 야간 + 휴일)</div><div class="amount">' + won(res.pay.total) + '</div><div class="sub">' + view.year + '년 ' + view.month + '월 · 10원 미만 절사 · 참고용</div></div>';
     html += '<div class="pay-cards">' +
       '<div class="pay-card"><div class="label">초과근무수당</div><div class="value">' + won(res.pay.overtime) + '</div><div class="detail">' + res.overtimeHours + '시간 × ' + won(res.rate.overtime) + '</div></div>' +
@@ -1138,40 +1142,63 @@
       '<div class="field"><span class="lbl">&nbsp;</span><button type="button" class="btn" onclick="App.addRateYear()">연도 추가</button></div></div>' +
       '</form>';
 
-    // 1-2) 근무표 순환 기준 (센터 3조 당비비 · 상황실 4조 주야비휴)
+    // 1-2) 근무표 순환 기준 (3조 당비비 · 4조 주야비휴/당비비비)
     var cs = C.normalizeCenterSchedule(s.centerSchedule);
     var os = C.normalizeOfficeSchedule(s.officeSchedule);
+    var pat = schedDraftPattern && C.OFFICE_PATTERN_LABELS[schedDraftPattern] ? schedDraftPattern : os.pattern;
+    var patLabel = C.OFFICE_PATTERN_LABELS[pat];
     var teamOpts = function (selected) {
       return [1, 2, 3].map(function (t) {
         return '<option value="' + t + '"' + (t === selected ? ' selected' : '') + '>' + t + '팀</option>';
       }).join('');
     };
-    // FOUR_PATTERN = ['주','야','비','휴'] 인덱스가 곧 offsets 값입니다.
+    // FOUR_PATTERNS[pat] = ['주','야','비','휴'] 또는 ['당','비','비','비'] — 인덱스가 곧 offsets 값입니다.
+    var shiftLabels = pat === 'dbbb'
+      ? ['1일차 · 당직', '2일차 · 비번1', '3일차 · 비번2', '4일차 · 비번3']
+      : ['주간', '야간', '비번', '휴무'];
     var shiftOpts = function (selected) {
-      var labels = ['주간', '야간', '비번', '휴무'];
-      return labels.map(function (lb, i) {
+      return shiftLabels.map(function (lb, i) {
         return '<option value="' + i + '"' + (i === selected ? ' selected' : '') + '>' + lb + '</option>';
       }).join('');
     };
+    var patternOpts = ['jybh', 'dbbb'].map(function (k) {
+      var desc = k === 'dbbb' ? '당비비비 (당직 24시간 → 비번 → 비번 → 비번)' : '주야비휴 (주간 9시간 → 야간 15시간 → 비번 → 휴무)';
+      return '<option value="' + k + '"' + (k === pat ? ' selected' : '') + '>' + desc + '</option>';
+    }).join('');
+    // 당비비비 기준일 예시 — 기준일부터 4일간 당직팀이 어떻게 돌아가는지 보여 줍니다.
+    var officeExample = '';
+    if (pat === 'dbbb') {
+      var exDays = [];
+      for (var ek = 0; ek < 4; ek++) {
+        for (var et = 1; et <= 4; et++) {
+          if ((ek + os.offsets[et - 1]) % 4 === 0) exDays.push(C.addDays(os.anchorDate, ek) + ' ' + et + '팀 당직');
+        }
+      }
+      officeExample = '<p class="hint">예: ' + esc(exDays.join(' → ')) + ' → 4일마다 반복</p>';
+    }
     html += '<form class="settings-block" onsubmit="App.saveScheduleSettings(event)">' +
       '<h3>근무표 순환 기준</h3>' +
-      '<p class="hint">근무표의 기준일과 순환 순서를 바꿀 수 있습니다. 기본값은 현행 근무표(센터 3조 당비비 · 상황실 4조 주야비휴)입니다.</p>' +
-      '<div class="sched-group"><div class="sched-title">센터 · 3조 당비비</div>' +
-      '<div class="field"><label for="setCenterAnchor">기준일 (이 날 1일차 당직팀부터 3일 주기)</label><input id="setCenterAnchor" type="date" required value="' + esc(cs.anchorDate) + '"></div>' +
+      '<p class="hint">근무표의 기준일과 순환 순서를 바꿀 수 있습니다. 기본값은 현행 근무표(3조 당비비 · 4조 주야비휴)입니다.</p>' +
+      '<div class="sched-group"><div class="sched-title">3조 · 당비비</div>' +
+      '<div class="field"><label for="setCenterAnchor">3조 기준일 (이 날 1일차 당직팀부터 3일 주기)</label><input id="setCenterAnchor" type="date" required value="' + esc(cs.anchorDate) + '"></div>' +
       '<div class="row3">' +
       '<div class="field"><label for="setCenterDay1">1일차</label><select id="setCenterDay1">' + teamOpts(cs.order[0]) + '</select></div>' +
       '<div class="field"><label for="setCenterDay2">2일차</label><select id="setCenterDay2">' + teamOpts(cs.order[1]) + '</select></div>' +
       '<div class="field"><label for="setCenterDay3">3일차</label><select id="setCenterDay3">' + teamOpts(cs.order[2]) + '</select></div>' +
       '</div>' +
       '<p class="hint">예: ' + esc(cs.anchorDate) + ' ' + cs.order[0] + '팀 → ' + esc(C.addDays(cs.anchorDate, 1)) + ' ' + cs.order[1] + '팀 → ' + esc(C.addDays(cs.anchorDate, 2)) + ' ' + cs.order[2] + '팀 → 3일마다 반복</p></div>' +
-      '<div class="sched-group"><div class="sched-title">상황실 · 4조 주야비휴</div>' +
-      '<div class="field"><label for="setOfficeAnchor">기준일 (이 날부터 4조 주야비휴, 그 전은 센터 3조 당비비)</label><input id="setOfficeAnchor" type="date" required value="' + esc(os.anchorDate) + '"></div>' +
+      '<div class="sched-group"><div class="sched-title">4조 · ' + esc(patLabel) + '</div>' +
+      '<div class="field"><label for="setOfficePattern">4조 근무형태</label><select id="setOfficePattern" onchange="App.setOfficePattern(this.value)">' + patternOpts + '</select></div>' +
+      '<div class="field"><label for="setOfficeAnchor">4조 기준일 (이 날부터 4조 ' + esc(patLabel) + ', 그 전은 3조 당비비)</label><input id="setOfficeAnchor" type="date" required value="' + esc(os.anchorDate) + '"></div>' +
       '<div class="row4">' +
       [1, 2, 3, 4].map(function (t) {
         return '<div class="field"><label for="setOfficeTeam' + t + '">' + t + '팀</label><select id="setOfficeTeam' + t + '">' + shiftOpts(os.offsets[t - 1]) + '</select></div>';
       }).join('') +
       '</div>' +
-      '<p class="hint">기준일 하루의 각 팀 근무입니다. 주간 → 야간 → 비번 → 휴무 순서로 4일마다 반복합니다. 네 팀이 서로 다른 근무여야 저장됩니다.</p></div>' +
+      (pat === 'dbbb'
+        ? '<p class="hint">기준일 하루의 각 팀 당직일차입니다. 1일차 당직(09:00~익일 09:00, 24시간) → 2일차 비번1 → 3일차 비번2 → 4일차 비번3 순서로 4일마다 반복합니다(1일 근무 + 3일 휴무). 네 팀이 서로 다른 일차여야 저장됩니다.</p>' + officeExample
+        : '<p class="hint">기준일 하루의 각 팀 근무입니다. 주간 → 야간 → 비번 → 휴무 순서로 4일마다 반복합니다. 네 팀이 서로 다른 근무여야 저장됩니다.</p>') +
+      '</div>' +
       '<div class="btn-row"><button type="submit" class="btn primary">순환 기준 저장</button><button type="button" class="btn" onclick="App.resetSchedules()">기본값 복원</button></div>' +
       '</form>';
 
@@ -1225,7 +1252,7 @@
     $('modalBody').innerHTML = html;
   }
 
-  function openSettings() { renderSettings(); openModal('설정'); }
+  function openSettings() { schedDraftPattern = null; renderSettings(); openModal('설정'); }
 
   // 테마 고르기 — 화면 색과 어울리는 근무 색상까지 한 번에 바꿉니다.
   function setTheme(name) {
@@ -1321,6 +1348,16 @@
   }
 
   // ---- 근무표 순환 기준 저장 · 기본값 복원 ----
+  // 설정 화면에서 4조 근무형태를 바꿔 고른 동안의 임시값(저장 버튼을 눌러야 저장됨).
+  var schedDraftPattern = null;
+
+  // 4조 근무형태 선택을 바꿈 — 설정 화면을 다시 그려 1~4팀 선택지를 당비비비(당직일차) 또는 주야비휴로 바꿈.
+  function setOfficePattern(v) {
+    if (!C.OFFICE_PATTERN_LABELS[v]) return;
+    schedDraftPattern = v;
+    renderSettings();
+  }
+
   function validYmd(v) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v || ''))) return false;
     var p = String(v).split('-');
@@ -1333,31 +1370,40 @@
     var s = state.settings;
     var cAnchor = $('setCenterAnchor').value;
     var oAnchor = $('setOfficeAnchor').value;
-    if (!validYmd(cAnchor)) { toast('센터 기준일을 확인하세요'); return; }
-    if (!validYmd(oAnchor)) { toast('상황실 기준일(전환일)을 확인하세요'); return; }
+    var patEl = $('setOfficePattern');
+    var pattern = C.normalizeOfficePattern(patEl ? patEl.value : '');
+    if (!validYmd(cAnchor)) { toast('3조 기준일을 확인하세요'); return; }
+    if (!validYmd(oAnchor)) { toast('4조 기준일(전환일)을 확인하세요'); return; }
     var order = [
       parseInt($('setCenterDay1').value, 10),
       parseInt($('setCenterDay2').value, 10),
       parseInt($('setCenterDay3').value, 10)
     ];
-    if (!C.isValidCenterOrder(order)) { toast('센터 순환 순서가 겹칩니다 — 1일차·2일차·3일차에 1·2·3팀을 한 번씩 골라 주세요'); return; }
+    if (!C.isValidCenterOrder(order)) { toast('3조 순환 순서가 겹칩니다 — 1일차·2일차·3일차에 1·2·3팀을 한 번씩 골라 주세요'); return; }
     var offsets = [1, 2, 3, 4].map(function (t) { return parseInt($('setOfficeTeam' + t).value, 10); });
-    if (!C.isValidOfficeOffsets(offsets)) { toast('상황실 각 팀 근무를 확인하세요'); return; }
+    if (!C.isValidOfficeOffsets(offsets)) { toast('4조 각 팀 근무를 확인하세요'); return; }
     var seen = {};
     for (var k = 0; k < 4; k++) {
-      if (seen[offsets[k]]) { toast('상황실 기준일 근무가 겹칩니다 — 주간·야간·비번·휴무를 한 팀씩 골라 주세요'); return; }
+      if (seen[offsets[k]]) {
+        toast(pattern === 'dbbb'
+          ? '4조 기준일 당직일차가 겹칩니다 — 1일차(당직)·2·3·4일차(비번)를 한 팀씩 골라 주세요'
+          : '4조 기준일 근무가 겹칩니다 — 주간·야간·비번·휴무를 한 팀씩 골라 주세요');
+        return;
+      }
       seen[offsets[k]] = true;
     }
     s.centerSchedule = { anchorDate: cAnchor, order: order };
-    s.officeSchedule = { anchorDate: oAnchor, offsets: offsets };
+    s.officeSchedule = { anchorDate: oAnchor, offsets: offsets, pattern: pattern };
+    schedDraftPattern = null;
     save(); render(); renderSettings();
     toast('근무표 순환 기준을 저장했습니다');
   }
 
   function resetSchedules() {
-    askYesNo('근무표 순환 기준(센터·상황실)을 기본값으로 되돌릴까요?', { okText: '되돌리기', danger: true }).then(function (ok) {
+    askYesNo('근무표 순환 기준(3조·4조)을 기본값(3조 당비비 · 4조 주야비휴)으로 되돌릴까요?', { okText: '되돌리기', danger: true }).then(function (ok) {
       if (!ok) return;
       var s = state.settings;
+      schedDraftPattern = null;
       s.centerSchedule = C.normalizeCenterSchedule(C.DEFAULT_CENTER_SCHEDULE);
       s.officeSchedule = C.normalizeOfficeSchedule(C.DEFAULT_OFFICE_SCHEDULE);
       save(); render(); renderSettings();
@@ -1450,6 +1496,7 @@
       return askYesNo('정말 삭제하시겠어요? 필요하면 먼저 백업 JSON을 저장하세요.', { okText: '삭제', danger: true }).then(function (ok2) {
         if (!ok2) return;
         try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(VIEW_KEY); } catch (e) {}
+        schedDraftPattern = null;
         state = defaultState();
         var now = new Date();
         view = { year: now.getFullYear(), month: now.getMonth() + 1 };
@@ -1523,7 +1570,7 @@
     saveEvent: saveEvent, deleteEvent: deleteEvent,
     savePaySettings: savePaySettings, setRank: setRank, changeRateYearView: changeRateYearView, resetRates: resetRates, addRateYear: addRateYear,
     saveDisplaySettings: saveDisplaySettings, resetColors: resetColors, setTheme: setTheme,
-    saveScheduleSettings: saveScheduleSettings, resetSchedules: resetSchedules,
+    saveScheduleSettings: saveScheduleSettings, resetSchedules: resetSchedules, setOfficePattern: setOfficePattern,
     addExtraHoliday: addExtraHoliday, removeExtraHoliday: removeExtraHoliday,
     exportXlsx: exportXlsx, exportCsvAll: exportCsvAll, exportBackup: exportBackup, pickImport: pickImport, resetAll: resetAll,
     checkForUpdate: checkForUpdate
@@ -1564,7 +1611,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v12';
+  var APP_VERSION = 'v13';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;

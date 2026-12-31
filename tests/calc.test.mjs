@@ -72,9 +72,9 @@ eq(C.getShift('2027-01-08', 'center', 3), '당', '센터 01-08 3팀 당직');
 eq(C.getShift('2027-01-08', 'center', 1), '비', '센터 01-08 1팀 비번');
 
 // 양방향 보기: 반대편 근무 정보
-eq(C.getCounterpart('2027-01-05', 'office').text, '센터 당직 3팀', '상황실 보기에서 센터 당직 팀 표시');
-eq(C.getCounterpart('2027-01-05', 'center').text, '상황실 주3 / 야2', '센터 보기에서 상황실 주3/야2 표시');
-eq(C.getCounterpart('2027-01-04', 'center').text, '', '전환 전 센터 보기에는 상황실 주야 정보 없음');
+eq(C.getCounterpart('2027-01-05', 'office').text, '3조 당직 3팀', '4조 보기에서 3조 당직 팀 표시');
+eq(C.getCounterpart('2027-01-05', 'center').text, '4조 주3 / 야2', '3조 보기에서 4조 주3/야2 표시');
+eq(C.getCounterpart('2027-01-04', 'center').text, '', '전환 전 3조 보기에는 4조 주야 정보 없음');
 
 /* ================================================================== *
  * 2. 공동근무 30분
@@ -642,7 +642,7 @@ section('12. 근무표 순환 기준 설정 — 기본값 동일 · 사용자 �
 
   // 기본값 상수와 생략 시 동작 동일
   deepEq(C.DEFAULT_CENTER_SCHEDULE, { anchorDate: '2027-01-01', order: [2, 3, 1] }, '기본 센터 순환 기준');
-  deepEq(C.DEFAULT_OFFICE_SCHEDULE, { anchorDate: '2027-01-05', offsets: [2, 1, 0, 3] }, '기본 상황실 순환 기준');
+  deepEq(C.DEFAULT_OFFICE_SCHEDULE, { anchorDate: '2027-01-05', offsets: [2, 1, 0, 3], pattern: 'jybh' }, '기본 4조 순환 기준(주야비휴)');
   eq(C.centerDutyTeam('2027-01-01'), 2, 'centerDutyTeam 기본 01-01 = 2팀');
   eq(C.centerDutyTeam('2027-01-03'), 1, 'centerDutyTeam 기본 01-03 = 1팀');
   eq(C.centerDutyTeam('2027-01-05', C.DEFAULT_CENTER_SCHEDULE), 3, 'centerDutyTeam 기본값 명시 01-05 = 3팀');
@@ -653,8 +653,8 @@ section('12. 근무표 순환 기준 설정 — 기본값 동일 · 사용자 �
   eq(C.getShift('2027-01-07', 'office', 1, null), '주', 'schedules null → 기본 기준');
   eq(C.getShift('2027-01-07', 'office', 1, {}), '주', 'schedules {} → 기본 기준');
   eq(C.getShift('2027-01-07', 'office', 1, { centerSchedule: null, officeSchedule: null }), '주', 'schedules 안 값이 null → 기본 기준');
-  eq(C.getCounterpart('2027-01-05', 'center', defs).text, '상황실 주3 / 야2', 'getCounterpart 기본값 명시 = 생략');
-  eq(C.getCounterpart('2027-01-05', 'center', null).text, '상황실 주3 / 야2', 'getCounterpart schedules 생략');
+  eq(C.getCounterpart('2027-01-05', 'center', defs).text, '4조 주3 / 야2', 'getCounterpart 기본값 명시 = 생략');
+  eq(C.getCounterpart('2027-01-05', 'center', null).text, '4조 주3 / 야2', 'getCounterpart schedules 생략');
 
   // 사용자 지정 센터 — order [1,2,3]
   const c123 = { anchorDate: '2027-01-01', order: [1, 2, 3] };
@@ -682,7 +682,7 @@ section('12. 근무표 순환 기준 설정 — 기본값 동일 · 사용자 �
   eq(C.centerDutyTeam('2027-02-02', cFeb), 1, '센터 2/2 1팀');
   eq(C.centerDutyTeam('2027-02-03', cFeb), 2, '센터 2/3 2팀');
   eq(C.centerDutyTeam('2027-01-31', cFeb), 2, '센터 기준일 전날은 역순으로 2팀');
-  eq(C.getCounterpart('2027-02-01', 'office', S(cFeb)).text, '센터 당직 3팀', '사용자 지정 센터 [3,1,2] 2/1 → 센터 당직 3팀');
+  eq(C.getCounterpart('2027-02-01', 'office', S(cFeb)).text, '3조 당직 3팀', '사용자 지정 3조 [3,1,2] 2/1 → 3조 당직 3팀');
 
   // 상황실 전환일 전에는 센터 기준(사용자 지정 포함)을 따름
   const oJan10 = { anchorDate: '2027-01-10', offsets: [0, 1, 2, 3] };
@@ -707,9 +707,9 @@ section('12. 근무표 순환 기준 설정 — 기본값 동일 · 사용자 �
     ['휴', '비', '야', '주'], '상황실 [3,2,1,0] 01-10 = 1팀 휴·2팀 비·3팀 야·4팀 주');
 
   // getCounterpart — 사용자 지정 기준 반영
-  eq(C.getCounterpart('2027-01-09', 'center', S(null, oJan10)).text, '', '전환일 전 센터 보기에는 상황실 주야 없음');
-  eq(C.getCounterpart('2027-01-10', 'center', S(null, oJan10)).text, '상황실 주1 / 야2', '사용자 지정 상황실 → 센터 보기 주1·야2');
-  eq(C.getCounterpart('2027-01-10', 'center', S(null, oRev)).text, '상황실 주4 / 야3', '상황실 [3,2,1,0] → 센터 보기 주4·야3');
+  eq(C.getCounterpart('2027-01-09', 'center', S(null, oJan10)).text, '', '전환일 전 3조 보기에는 4조 주야 없음');
+  eq(C.getCounterpart('2027-01-10', 'center', S(null, oJan10)).text, '4조 주1 / 야2', '사용자 지정 4조 → 3조 보기 주1·야2');
+  eq(C.getCounterpart('2027-01-10', 'center', S(null, oRev)).text, '4조 주4 / 야3', '4조 [3,2,1,0] → 3조 보기 주4·야3');
   deepEq(C.getCounterpart('2027-01-10', 'center', S(null, oJan10)).day, [1], 'getCounterpart day 배열에 사용자 지정 기준 반영');
 
   // 잘못된 값 → 기본값으로 보정
@@ -729,7 +729,7 @@ section('12. 근무표 순환 기준 설정 — 기본값 동일 · 사용자 �
   const nd = C.normalizeCenterSchedule(); nd.order[0] = 9; nd.anchorDate = '2000-01-01';
   const nod = C.normalizeOfficeSchedule(); nod.offsets[0] = 9; nod.anchorDate = '2000-01-01';
   deepEq(C.DEFAULT_CENTER_SCHEDULE, { anchorDate: '2027-01-01', order: [2, 3, 1] }, '기본 센터 상수는 정규화 결과에 영향받지 않음');
-  deepEq(C.DEFAULT_OFFICE_SCHEDULE, { anchorDate: '2027-01-05', offsets: [2, 1, 0, 3] }, '기본 상황실 상수는 정규화 결과에 영향받지 않음');
+  deepEq(C.DEFAULT_OFFICE_SCHEDULE, { anchorDate: '2027-01-05', offsets: [2, 1, 0, 3], pattern: 'jybh' }, '기본 4조 상수는 정규화 결과에 영향받지 않음');
 
   // computeMonth — 사용자 지정 기준 반영
   const customCenterMonth = C.computeMonth(2027, 1, ctxOf('center', 1, {}, { centerSchedule: c123 }));
@@ -775,6 +775,157 @@ section('12. 근무표 순환 기준 설정 — 기본값 동일 · 사용자 �
   const sheetsLegacy = C.buildExportSheets(legacyState, 2027, 1);
   eq(sheetsLegacy[0].rows.length, 1, '기준이 없는 예전 state → 기본값: 01-10 1팀은 휴무라 연가 행 없음');
   deepEq(sheetsLegacy[2].rows[1], [1, '', '', 0, 0, 3, 56], '기준이 없는 예전 state → 기본값: 실적 0h·휴일 3일·야간 56h');
+}
+
+/* ================================================================== *
+ * 13. 4조 근무형태 — 주야비휴 / 당비비비(당직 24시간 + 3일 휴무)
+ * ================================================================== */
+section('13. 4조 근무형태 — 주야비휴(기본) / 당비비비(당직 24시간 → 비번 → 비번 → 비번)');
+{
+  const S = (os) => ({ officeSchedule: os });
+  const dbbbDef = { anchorDate: '2027-01-05', offsets: [2, 1, 0, 3], pattern: 'dbbb' };
+  const dbbb0123 = { anchorDate: '2027-01-05', offsets: [0, 1, 2, 3], pattern: 'dbbb' };
+
+  // 상수
+  deepEq(C.OFFICE_PATTERN_LABELS, { jybh: '주야비휴', dbbb: '당비비비' }, '4조 근무형태 이름표 — 주야비휴·당비비비');
+  deepEq(C.FOUR_PATTERNS.jybh, ['주', '야', '비', '휴'], '주야비휴 패턴 [주,야,비,휴]');
+  deepEq(C.FOUR_PATTERNS.dbbb, ['당', '비', '비', '비'], '당비비비 패턴 [당,비,비,비]');
+  eq(C.DEFAULT_OFFICE_PATTERN, 'jybh', '기본 4조 근무형태는 주야비휴');
+  eq(C.isValidOfficePattern('dbbb'), true, 'isValidOfficePattern(dbbb) 참');
+  eq(C.isValidOfficePattern('jybh'), true, 'isValidOfficePattern(jybh) 참');
+  eq(C.isValidOfficePattern('xxxx'), false, 'isValidOfficePattern(없는 값) 거짓');
+  eq(C.isValidOfficePattern(undefined), false, 'isValidOfficePattern(undefined) 거짓');
+  eq(C.normalizeOfficePattern('dbbb'), 'dbbb', 'normalizeOfficePattern(dbbb) 유지');
+
+  // 잘못된/누락된 pattern 값 → 안전 기본값 jybh 복원
+  eq(C.normalizeOfficeSchedule(dbbbDef).pattern, 'dbbb', '유효한 pattern dbbb 유지');
+  eq(C.normalizeOfficeSchedule({ anchorDate: '2027-01-05', offsets: [2, 1, 0, 3] }).pattern, 'jybh', 'pattern 누락 → jybh 복원');
+  eq(C.normalizeOfficeSchedule({ anchorDate: '2027-01-05', offsets: [2, 1, 0, 3], pattern: 'bad' }).pattern, 'jybh', '잘못된 pattern 문자열 → jybh 복원');
+  eq(C.normalizeOfficeSchedule({ anchorDate: '2027-01-05', offsets: [2, 1, 0, 3], pattern: 123 }).pattern, 'jybh', '숫자 pattern → jybh 복원');
+  eq(C.normalizeOfficeSchedule({ anchorDate: '2027-01-05', offsets: [2, 1, 0, 3], pattern: null }).pattern, 'jybh', 'null pattern → jybh 복원');
+  eq(C.normalizeOfficeSchedule(null).pattern, 'jybh', 'schedules 없음 → jybh');
+  deepEq(C.normalizeOfficeSchedule({ anchorDate: 'nope', offsets: [9, 9], pattern: 'dbbb' }), { anchorDate: '2027-01-05', offsets: [2, 1, 0, 3], pattern: 'dbbb' }, 'pattern dbbb는 유지하고 기준일·offsets만 기본값으로');
+  // 잘못된 pattern으로 저장된 기준은 주야비휴로 계산
+  eq(C.getShift('2027-01-07', 'office', 1, S({ anchorDate: '2027-01-05', offsets: [2, 1, 0, 3], pattern: 'nope' })), '주', 'pattern 잘못된 값 → 주야비휴 기본값으로 계산');
+  eq(C.getShift('2027-01-07', 'office', 1, S({ anchorDate: '2027-01-05', offsets: [2, 1, 0, 3] })), '주', 'pattern 없는 예전 저장값 → 주야비휴로 계산');
+  eq(C.getShift('2027-01-07', 'office', 1, S(dbbbDef)), '당', 'pattern dbbb → 01-07 1팀 당직');
+
+  // 당비비비 4일 순환 — offsets [0,1,2,3]: 기준일 1팀 당직 → 4팀 → 3팀 → 2팀 → 1팀 …
+  deepEq(['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09'].map(d => C.getShift(d, 'office', 1, S(dbbb0123))),
+    ['당', '비', '비', '비', '당'], '당비비비 1팀 01-05~09: 당·비·비·비·당 (4일 순환)');
+  eq(C.getShift('2027-01-05', 'office', 2, S(dbbb0123)), '비', '당비비비 01-05 2팀 비번');
+  eq(C.getShift('2027-01-05', 'office', 3, S(dbbb0123)), '비', '당비비비 01-05 3팀 비번');
+  eq(C.getShift('2027-01-05', 'office', 4, S(dbbb0123)), '비', '당비비비 01-05 4팀 비번');
+  eq(C.getShift('2027-01-06', 'office', 4, S(dbbb0123)), '당', '당비비비 01-06 4팀 당직(다음 날)');
+  eq(C.getShift('2027-01-07', 'office', 3, S(dbbb0123)), '당', '당비비비 01-07 3팀 당직');
+  eq(C.getShift('2027-01-08', 'office', 2, S(dbbb0123)), '당', '당비비비 01-08 2팀 당직');
+  // 하루에 당직은 한 팀뿐
+  ['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10'].forEach(function (d) {
+    var duty = [1, 2, 3, 4].filter(t => C.getShift(d, 'office', t, S(dbbb0123)) === '당');
+    eq(duty.length, 1, '당비비비 ' + d + ' 당직 팀은 정확히 한 팀');
+  });
+  // 당비비비 기본 offsets [2,1,0,3]: 01-05 3팀 · 01-06 4팀 · 01-07 1팀 · 01-08 2팀
+  deepEq(['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'].map(d => C.getShift(d, 'office', 1, S(dbbbDef))),
+    ['비', '비', '당', '비'], '당비비비 기본 offsets 1팀 01-05~08: 비·비·당·비');
+  eq(C.getShift('2027-01-11', 'office', 1, S(dbbbDef)), '당', '당비비비 1팀 01-11 당직(01-07 다음 4일 뒤)');
+
+  // 기준일 전은 3조 당비비 그대로, 4팀은 편성 전
+  eq(C.getShift('2027-01-04', 'office', 2, S(dbbbDef)), '당', '당비비비 기준일 전(01-04)은 3조 당비비(2팀 당직)');
+  eq(C.getShift('2027-01-04', 'office', 1, S(dbbbDef)), '비', '당비비비 기준일 전 1팀 비번');
+  eq(C.getShift('2027-01-04', 'office', 4, S(dbbbDef)), '미', '당비비비 기준일 전 4팀은 편성 전');
+
+  // getCounterpart — 3조 보기에서 4조가 당비비비이면 '4조 당N팀'
+  deepEq(C.getCounterpart('2027-01-05', 'center', S(dbbbDef)), { type: 'office', day: [], night: [], duty: [3], text: '4조 당3팀' }, '당비비비 01-05 3조 보기 → 4조 당3팀');
+  eq(C.getCounterpart('2027-01-06', 'center', S(dbbbDef)).text, '4조 당4팀', '당비비비 01-06 → 4조 당4팀');
+  eq(C.getCounterpart('2027-01-07', 'center', S(dbbbDef)).text, '4조 당1팀', '당비비비 01-07 → 4조 당1팀');
+  eq(C.getCounterpart('2027-01-08', 'center', S(dbbbDef)).text, '4조 당2팀', '당비비비 01-08 → 4조 당2팀');
+  eq(C.getCounterpart('2027-01-06', 'center', S(dbbb0123)).text, '4조 당4팀', '당비비비 offsets [0,1,2,3] 01-06 → 4조 당4팀');
+  eq(C.getCounterpart('2027-01-04', 'center', S(dbbbDef)).text, '', '당비비비 기준일 전 3조 보기에는 4조 표시 없음');
+  eq(C.getCounterpart('2027-01-07', 'office', S(dbbbDef)).text, '3조 당직 2팀', '당비비비여도 4조 보기의 3조 당직팀 표시는 그대로');
+  eq(C.getCounterpart('2027-01-07', 'office', S(dbbbDef)).type, 'center', '4조 보기 상대 표시 type=center');
+
+  // 하루 계산 — 01-07 1팀 당직(24시간, 09:00~익일 09:00)
+  const ctxD = ctxOf('office', 1, {}, { officeSchedule: dbbbDef });
+  const d7 = C.computeDay('2027-01-07', ctxD);
+  eq(d7.shift, '당', '당비비비 01-07 1팀 근무 = 당');
+  eq(d7.label, '당직', '당비비비 01-07 배지 이름 = 당직');
+  eq(d7.baseMin, 1440, '당직 기본근무 1440분(24시간)');
+  eq(d7.jointMin, 30, '당직 정시 출근 공동근무 +30분(전날 비번 → 연속근무 아님)');
+  eq(d7.workedMin, 1470, '당직 총 실근무 1470분(24시간 30분)');
+  eq(d7.nightHours, 8, '당직 야간(22:00~06:00) 8시간 인정');
+  eq(d7.holidayWork, 0, '평일 당직은 휴일근무 아님');
+  eq(C.shiftTimeText('당'), '09:00~익일 09:00', '당직 시간 표기 09:00~익일 09:00');
+  const d9 = C.computeDay('2027-01-09', ctxD);
+  eq(d9.shift, '비', '당비비비 01-09 1팀 비번');
+  eq(d9.baseMin, 0, '비번일 기본근무 0분');
+  const d31 = C.computeDay('2027-01-31', ctxD);
+  eq(d31.shift, '당', '당비비비 01-31(일) 1팀 당직');
+  eq(d31.holidayWork, 1, '휴일 당직 09:00~18:00 근무 → 휴일근무 1일');
+  eq(d31.nightHours, 8, '휴일 당직도 야간 8시간');
+
+  // 당직 복무 환산 — 전일 연가 2일·최대 960분 / 반일 1일·최대 480분
+  const spFull = C.attendanceSpec({ type: '연가', scope: '전일' }, '당');
+  eq(spFull.actualMin, 1440, '당직 전일 연가 실제 1440분');
+  eq(spFull.creditMin, 960, '당직 전일 연가 환산 최대 960분');
+  eq(spFull.leaveDays, 2, '당직 전일 연가 공제 2일');
+  eq(spFull.useDays, 2, '당직 전일 연가 연차 2일');
+  const spHalf = C.attendanceSpec({ type: '연가', scope: '반일', half: '오전' }, '당');
+  eq(spHalf.actualMin, 720, '당직 반일(오전) 연가 실제 720분');
+  eq(spHalf.creditMin, 480, '당직 반일 연가 환산 최대 480분');
+  eq(spHalf.leaveDays, 1, '당직 반일 연가 공제 1일');
+
+  // 당직일에 전일 연가 → 공동근무 0분, 실근무 0
+  const dataLeave = { '2027-01-07': { attendance: [{ type: '연가', scope: '전일' }] } };
+  const d7l = C.computeDay('2027-01-07', ctxOf('office', 1, dataLeave, { officeSchedule: dbbbDef }));
+  eq(d7l.lostMin, 1440, '당직 전일 연가는 1440분 차감');
+  eq(d7l.leaveDays, 2, '당직 전일 연가 공제 2일');
+  eq(d7l.useDays, 2, '당직 전일 연가 연차 2일');
+  eq(d7l.creditMin, 960, '당직 전일 연가 환산 960분');
+  eq(d7l.jointMin, 0, '당직 전일 연가 → 공동근무 0분');
+  eq(d7l.workedMin, 0, '당직 전일 연가 → 실근무 0분');
+  eq(C.annualLeaveSummary(2027, { mode: 'office', team: 1, data: dataLeave, annualGrant: 21, officeSchedule: dbbbDef }).used, 2, '당비비비 연차 집계 — 당직 전일 연가 2일');
+
+  // 당직일 추가근무(대기·추가근무): 편성 밖 시간대면 그대로 더함
+  const dataExtra = { '2027-01-07': { extra: [{ mode: 'minutes', minutes: 60, memo: '대기' }] } };
+  const d7x = C.computeDay('2027-01-07', ctxOf('office', 1, dataExtra, { officeSchedule: dbbbDef }));
+  eq(d7x.extraMin, 60, '당직일 추가근무 60분');
+  eq(d7x.workedMin, 1530, '당직 실근무 1470 + 60 = 1530분');
+  // 비번일 시간외근무
+  const dataOff = { '2027-01-08': { extra: [{ mode: 'time', start: '09:00', end: '18:00', memo: '훈련' }] } };
+  const d8x = C.computeDay('2027-01-08', ctxOf('office', 1, dataOff, { officeSchedule: dbbbDef }));
+  eq(d8x.shift, '비', '01-08 1팀은 비번');
+  eq(d8x.extraMin, 540, '비번일 시간외근무 540분');
+  eq(d8x.workedMin, 540, '비번일은 시간외근무만 실근무로 인정');
+
+  // 월간 — 2027년 1월 4조 당비비비 1팀(기본 offsets [2,1,0,3], 공동근무 30분)
+  const mon = C.computeMonth(2027, 1, ctxOf('office', 1, {}, { officeSchedule: dbbbDef }));
+  eq(mon.dayShiftDays, 0, '당비비비 월간 주간 0일');
+  eq(mon.nightShiftDays, 0, '당비비비 월간 야간 0일');
+  eq(mon.nightDays, 8, '당비비비 월간 야간 인정 8일(당직 8일)');
+  eq(mon.nightHours, 64, '당비비비 월간 야간 64시간');
+  eq(mon.holidayWorkDays, 3, '당비비비 월간 휴일근무 3일(01-03·23·31)');
+  eq(mon.baseWorkMin, 11520, '당비비비 월간 기본근무 8 × 1440 = 11520분');
+  eq(mon.jointMin, 240, '당비비비 월간 공동근무 8 × 30 = 240분');
+  eq(mon.totalWorkedMin, 11760, '당비비비 월간 총 실근무 11760분');
+  eq(mon.totalDeductMin, 11040, '당비비비 월간 총 공제 (20+3)×480 = 11040분');
+  eq(mon.overtimeMin, 720, '당비비비 월간 초과근무 인정 720분');
+  eq(mon.overtimeHours, 12, '당비비비 월간 초과근무 12시간');
+  eq(mon.pay.overtime, 151000, '당비비비 월간 초과근무수당 151,000원');
+  eq(mon.pay.night, 268480, '당비비비 월간 야간수당 268,480원');
+  eq(mon.pay.holiday, 303450, '당비비비 월간 휴일수당 303,450원');
+  eq(mon.pay.total, 722930, '당비비비 월간 전체 수당 722,930원');
+  // 3조 보기에서 달력에 '당N팀'이 매일 정확히 하나씩
+  const dutyTeamsByDay = C.computeMonth(2027, 1, ctxOf('office', 2, {}, { officeSchedule: dbbb0123 })).days;
+  eq(dutyTeamsByDay.filter(d => d.shift === '당').length, 8, '당비비비 offsets [0,1,2,3] 2팀 1월 당직 8일(01-01 기준일 전 포함)');
+
+  // 내보내기 — 당직 연가 1440/960·2일, 시스템 업로드 실적·휴일·야간
+  const expState = {
+    settings: { mode: 'office', team: 1, rank: '소방교', rateYear: 2027, rates: C.DEFAULT_RATES, extraHolidays: {}, jointMinutes: 30, officeSchedule: dbbbDef },
+    data: dataLeave, events: []
+  };
+  const expSheets = C.buildExportSheets(expState, 2027, 1);
+  deepEq(expSheets[0].rows[1], [1, '소방교', '', '2027-01-07', '연가', 2, '전일', 1440, 960], '당비비비 내보내기 — 당직 전일 연가 행(2일·1440·960)');
+  deepEq(expSheets[2].rows[1], [1, '', '', 0, 3, 3, 56], '당비비비 내보내기 — 시스템 업로드(실적 3h·휴일 3일·야간 56h)');
 }
 
 /* ================================================================== *

@@ -46,7 +46,7 @@
   console.log('\n■ UI 1. 초기 렌더(상황실 1팀, 2027년 1월)');
   App.jumpMonth(2027, 1);
   ok(E('monthLabel').textContent === '2027년 1월', '월 라벨');
-  has(E('counterpart'), '상황실 기준', '상단 기준 안내');
+  has(E('counterpart'), '4조 기준 · 2027-01-05 전환 전이라 3조와 같은 당비비(2팀→3팀→1팀 순환)로 표시합니다', '4조 상단 기준 안내(1월은 전환 전)');
   has(E('teamChips'), '1팀', '팀 칩 1팀'); has(E('teamChips'), '4팀', '팀 칩 4팀');
   hasNot(E('teamChips'), '내 팀', '“내 팀” 표기 없음');
   has(E('teamChips')._html, 'chip active', '선택된 팀 칩 표시');
@@ -83,7 +83,7 @@
   App.openDay('2027-01-07');
   ok(E('modal').open, '날짜 상세 모달 열림');
   ok(E('modalTitle').textContent.indexOf('1월 7일') >= 0, '모달 제목에 날짜');
-  has(E('modalBody'), 'cp-line cp-t2">센터 당직 2팀', '상세 모달의 센터 당직 팀 줄에 같은 팀 색 클래스(cp-t2)');
+  has(E('modalBody'), 'cp-line cp-t2">3조 당직 2팀', '상세 모달의 3조 당직 팀 줄에 같은 팀 색 클래스(cp-t2)');
   has(E('modalBody'), '공동근무', '공동근무 섹션');
   has(E('modalBody'), '9시간 30분', '정시 출근 실근무 9시간 30분');
   has(E('modalBody'), '자동 판정: <b>+30분 인정</b>', '공동근무 자동 +30분');
@@ -185,7 +185,7 @@
   switchTab('desk');
   ok(S().settings.mode === 'desk', '내근 모드 저장');
   ok(E('teamChips').hidden === true, '내근 모드에서는 팀 칩 숨김');
-  has(E('counterpart'), '내근 기준', '내근 기준 안내');
+  has(E('counterpart'), '내근 · 평일은 주간(09:00~18:00) · 주말·공휴일은 휴무 · 날짜를 눌러 출근·퇴근을 기록하세요', '내근 안내');
   has(E('summarySection'), '내근 초과근무 예상 지급액', '내근 요약 카드');
   has(E('summarySection'), '10시간', '기록 없을 때 지급시간 10시간');
   // 내근 표기 — 평일은 '주간' 배지, 주말·공휴일은 빈 배지(휴무)
@@ -248,7 +248,7 @@
   has(cellOf('2027-01-06'), '>주4·야3<', '센터 보기에서 상황실 주4·야3 표시');
   has(cellOf('2027-01-06'), '<span class="cp">주4·야3</span>', '센터 보기의 상황실 주야 표시는 팀 색 클래스 없음');
   hasNot(E('legend'), '센1팀', '센터 범례에는 센터 팀 색 힌트 없음');
-  has(E('counterpart'), '센터 기준', '센터 기준 안내');
+  has(E('counterpart'), '3조 기준 · 당비비 (2팀→3팀→1팀 순환)', '3조 기준 안내(1월은 전환 전)');
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
   has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', '상황실 복귀 후 1팀 01-07 주간');
   has(cellOf('2027-01-05'), '<span class="cp cp-t3">센3팀</span>', '상황실 복귀 후 센3팀 색 클래스 복귀');
@@ -307,7 +307,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v12', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v13', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -544,8 +544,8 @@
   // 설정 모달의 새 블록
   E('btnSettings')._listeners.click[0]();
   has(E('modalBody'), '근무표 순환 기준', '설정에 근무표 순환 기준 블록');
-  has(E('modalBody'), '센터 · 3조 당비비', '센터 그룹 제목');
-  has(E('modalBody'), '상황실 · 4조 주야비휴', '상황실 그룹 제목');
+  has(E('modalBody'), '3조 · 당비비', '3조 그룹 제목');
+  has(E('modalBody'), '4조 · 주야비휴', '4조 그룹 제목');
   has(E('modalBody'), '순환 기준 저장', '순환 기준 저장 버튼');
   has(E('modalBody'), '기본값 복원', '기본값 복원 버튼');
   ok(E('setCenterAnchor').value === '2027-01-01', '센터 기준일 입력칸 기본값');
@@ -624,16 +624,16 @@
   has(cellOf('2027-01-31'), '<span class="badge shift-당">당직</span>', '전환일 전 01-31 1팀 당직(센터 [1,2,3] 기준)');
   App.jumpMonth(2027, 2);
   has(cellOf('2027-02-01'), '<span class="badge shift-주">주간</span>', '새 전환일 2027-02-01 1팀 주간');
-  has(E('counterpart'), '상황실 기준 · 4조 주야비휴', '전환일 이후 달은 4조 안내 문구');
+  has(E('counterpart'), '4조 기준 · 주야비휴 · 달력의 작은 글씨는 3조 당직팀', '전환일 이후 달은 4조 안내 문구');
   App.openDay('2027-02-01');
-  has(E('modalBody'), '센터 당직 2팀', '상세 모달 — 사용자 지정 센터 기준 반영(2027-02-01 → 2팀)');
+  has(E('modalBody'), '3조 당직 2팀', '상세 모달 — 사용자 지정 3조 기준 반영(2027-02-01 → 2팀)');
   App.closeModal();
 
   // 기본값 복원 — 취소하면 유지, 확인하면 기본 근무표로
   App.jumpMonth(2027, 1);
   E('btnSettings')._listeners.click[0]();
   App.resetSchedules();
-  has(E('confirmMessage'), '근무표 순환 기준(센터·상황실)을 기본값으로 되돌릴까요', '기본값 복원 확인 메시지');
+  has(E('confirmMessage'), '근무표 순환 기준(3조·4조)을 기본값(3조 당비비 · 4조 주야비휴)으로 되돌릴까요', '기본값 복원 확인 메시지');
   answerAsk(false);
   ok(S().settings.officeSchedule.anchorDate === '2027-02-01', '복원 취소 시 순환 기준 유지');
   App.resetSchedules();
@@ -811,6 +811,174 @@
   App.deleteExtra('2027-01-07', S().data['2027-01-07'].extra[0].id);
   answerAsk(true);
   ok(!(S().data['2027-01-07'] && S().data['2027-01-07'].extra), '빠른 선택 정리 — 01-07 추가근무 삭제');
+
+  console.log('\n■ UI 13. 4조 근무형태 — 주야비휴(기본) / 당비비비(당직 24시간 → 비번 → 비번 → 비번)');
+  switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
+  // 설정 — 4조 근무형태 선택칸과 기본값(주야비휴)
+  E('btnSettings')._listeners.click[0]();
+  ok(E('setOfficePattern').value === 'jybh', '4조 근무형태 기본값 = 주야비휴');
+  ok(E('setOfficePattern').options.length === 2 && E('setOfficePattern').options[0].value === 'jybh' && E('setOfficePattern').options[1].value === 'dbbb', '4조 근무형태 선택지 = 주야비휴·당비비비');
+  ok(E('setOfficePattern').options[0].text.indexOf('주야비휴') >= 0 && E('setOfficePattern').options[1].text.indexOf('당비비비') >= 0 && E('setOfficePattern').options[1].text.indexOf('당직 24시간') >= 0, '4조 근무형태 선택지 설명 문구');
+  has(E('modalBody'), 'App.setOfficePattern(this.value)', '근무형태 선택칸 onchange → App.setOfficePattern()');
+  ok(typeof App.setOfficePattern === 'function', 'App.setOfficePattern 공개');
+  ok(E('setOfficeTeam1').options[0].text === '주간' && E('setOfficeTeam1').options[1].text === '야간' && E('setOfficeTeam1').options[2].text === '비번' && E('setOfficeTeam1').options[3].text === '휴무', '주야비휴일 때 팀 선택지는 주간·야간·비번·휴무');
+  has(E('modalBody'), '기준일 하루의 각 팀 근무입니다. 주간 → 야간 → 비번 → 휴무 순서로 4일마다 반복합니다. 네 팀이 서로 다른 근무여야 저장됩니다.', '주야비휴 안내 문구');
+
+  // 주야비휴 → 당비비비로 고르면 선택지·안내·예시가 바뀜(저장 전에는 기존 값 유지)
+  App.setOfficePattern('dbbb');
+  ok(S().settings.officeSchedule.pattern === 'jybh', '근무형태를 골라만 두면 저장 전까지 기존 값 유지');
+  ok(E('setOfficePattern').value === 'dbbb', '근무형태 선택칸이 당비비비로 표시');
+  has(E('modalBody'), '4조 · 당비비비', '4조 그룹 제목이 4조 · 당비비비로');
+  ok(E('setOfficeTeam1').options.length === 4 && E('setOfficeTeam1').options[0].text === '1일차 · 당직' && E('setOfficeTeam1').options[1].text === '2일차 · 비번1' && E('setOfficeTeam1').options[2].text === '3일차 · 비번2' && E('setOfficeTeam1').options[3].text === '4일차 · 비번3', '당비비비일 때 팀 선택지는 1~4일차(당직·비번1~3)');
+  ok(E('setOfficeTeam3').options[0].value === '0' && E('setOfficeTeam3').options[0].text === '1일차 · 당직', '당비비비 1일차 = 당직');
+  ok(E('setOfficeTeam1').value === '2' && E('setOfficeTeam2').value === '1' && E('setOfficeTeam3').value === '0' && E('setOfficeTeam4').value === '3', '근무형태를 바꿔도 팀별 선택값(offsets) 유지');
+  has(E('modalBody'), '4조 기준일 (이 날부터 4조 당비비비, 그 전은 3조 당비비)', '기준일 라벨이 당비비비로');
+  has(E('modalBody'), '1일차 당직(09:00~익일 09:00, 24시간) → 2일차 비번1 → 3일차 비번2 → 4일차 비번3 순서로 4일마다 반복합니다(1일 근무 + 3일 휴무)', '당비비비 안내 문구');
+  has(E('modalBody'), '예: 2027-01-05 3팀 당직 → 2027-01-06 4팀 당직 → 2027-01-07 1팀 당직 → 2027-01-08 2팀 당직 → 4일마다 반복', '당비비비 기준일 예시(기본 offsets [2,1,0,3])');
+  has(E('modalBody'), '네 팀이 서로 다른 일차여야 저장됩니다', '당비비비 중복 불가 안내');
+
+  // 검증 — 당직일차 중복 → 거부
+  E('setOfficeTeam2').value = '2';
+  App.saveScheduleSettings(evt());
+  has(E('toast'), '겹칩니다', '당비비비 당직일차 중복 → 오류 토스트');
+  ok(S().settings.officeSchedule.pattern === 'jybh', '일차가 겹치면 저장되지 않음');
+
+  // 저장 — 당비비비
+  E('setOfficeTeam2').value = '1';
+  App.saveScheduleSettings(evt());
+  has(E('toast'), '근무표 순환 기준을 저장했습니다', '당비비비 순환 기준 저장 토스트');
+  ok(S().settings.officeSchedule.pattern === 'dbbb' && S().settings.officeSchedule.offsets.join(',') === '2,1,0,3' && S().settings.officeSchedule.anchorDate === '2027-01-05', '4조 당비비비 저장(기준일·순서 유지, pattern=dbbb)');
+  ok(E('setOfficePattern').value === 'dbbb', '저장 후 설정 화면에도 당비비비');
+  E('modalClose')._listeners.click[0]();
+  App.jumpMonth(2027, 1);
+
+  // 달력 — 1팀(offsets 2 = 3일차): 01-07 당직 → 01-08~10 비번 → 01-11 당직 …
+  has(E('counterpart'), '4조 기준 · 2027-01-05 전환 전이라 3조와 같은 당비비(2팀→3팀→1팀 순환)로 표시합니다', '4조 당비비비 1월 안내(기준일 전 포함)');
+  App.jumpMonth(2027, 2);
+  has(E('counterpart'), '4조 기준 · 당비비비(24시간 근무 후 3일 휴무) · 달력의 작은 글씨는 3조 당직팀', '4조 당비비비 상단 안내');
+  has(cellOf('2027-02-04'), '<span class="badge shift-당">당직</span>', '당비비비 2월 1팀 02-04 당직');
+  has(cellOf('2027-02-08'), '<span class="badge shift-당">당직</span>', '당비비비 2월 1팀 02-08 당직');
+  has(cellOf('2027-02-20'), '<span class="badge shift-당">당직</span>', '당비비비 2월 1팀 02-20 당직(토요일·휴일 당직)');
+  has(E('summarySection'), '· 4조', '당비비비 요약 제목에 4조');
+  App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-07'), '<span class="badge shift-당">당직</span>', '당비비비 1팀 01-07 당직 배지');
+  has(cellOf('2027-01-07'), 'aria-label="2027-01-07 당직 근무 상세', '달력 칸 aria-label “당직 근무”');
+  ok(isBlankBadge(cellOf('2027-01-08')), '당비비비 1팀 01-08 비번(빈 배지)');
+  ok(isBlankBadge(cellOf('2027-01-09')) && isBlankBadge(cellOf('2027-01-10')), '당비비비 1팀 01-09·01-10 비번(빈 배지)');
+  has(cellOf('2027-01-11'), '<span class="badge shift-당">당직</span>', '당비비비 1팀 01-11 당직(4일 뒤)');
+  has(cellOf('2027-01-03'), '<span class="badge shift-당">당직</span>', '기준일 전 01-03은 3조 당비비로 당직');
+  ok(isBlankBadge(cellOf('2027-01-05')), '당비비비 1팀 01-05(기준일) 비번');
+  has(cellOf('2027-01-05'), '<span class="cp cp-t3">센3팀</span>', '4조 보기 상대팀(3조) 글자색 클래스 cp-t3 유지');
+  has(cellOf('2027-01-03'), '<span class="cp cp-t1">센1팀</span>', '4조 보기 상대팀(3조) 글자색 클래스 cp-t1 유지');
+  has(E('legend'), 'background:var(--cp-t1)"></i>센1팀', '당비비비에서도 4조 범례 3조 팀 색 유지');
+  var cellsDbbb = cellsOf();
+  ok(cellsDbbb.length === 31, '당비비비 1월 달력 칸 31개');
+  var dutyDbbb = 0, alignedDbbb = 0;
+  cellsDbbb.forEach(function (c) {
+    if (/<span class="badge shift-당">당직<\/span>/.test(c)) dutyDbbb++;
+    if (/<span class="badge shift-[^"]+"[^>]*>[^<]*<\/span><span class="cp cp-t\d">센\d팀<\/span>/.test(c)) alignedDbbb++;
+  });
+  ok(dutyDbbb === 8, '당비비비 1팀 1월 당직 배지 8일(01-03 포함): ' + dutyDbbb);
+  ok(alignedDbbb === 31, '당비비비 4조 보기 — 31일 모두 배지 자리 바로 다음에 .cp(센N팀): ' + alignedDbbb);
+
+  // 요약 — 12시간·64시간·722,930원
+  has(E('summarySection'), '· 4조', '당비비비 요약 제목에 4조');
+  has(noComma(E('summarySection')._html), '12시간', '당비비비 1월 초과근무 인정 12시간');
+  has(noComma(E('summarySection')._html), '64시간', '당비비비 1월 야간 인정 64시간(8일 × 8h)');
+  has(noComma(E('summarySection')._html), '722930', '당비비비 1월 전체 수당 722,930원');
+
+  // 상세 모달 — 당직 24시간·공동근무 당직 정시 08:30·3조 당직팀 줄
+  App.openDay('2027-01-07');
+  ok(E('modal').open, '당비비비 날짜 상세 모달 열림');
+  has(E('modalBody'), 'shift-당">당직</span>', '상세 모달 당직 배지');
+  has(E('modalBody'), '09:00~익일 09:00 · 기본 24시간', '당직 24시간 시간 표기');
+  has(E('modalBody'), 'cp-line cp-t2">3조 당직 2팀', '당비비비 상세 모달 3조 당직 2팀(색 클래스 포함)');
+  has(E('modalBody'), '자동 판정: <b>+30분 인정</b>', '당직일 공동근무 자동 +30분');
+  has(E('modalBody'), '정시 출근(주간·당직 08:30 / 야간 17:30)', '당직 정시 출근 08:30 안내');
+  has(E('modalBody'), '총 실근무</span><span>24시간 30분', '당직 실근무 24시간 30분');
+
+  // 복무 — 당직 전일 연가 2일·환산 960분·공동근무 0분
+  App.showAttendanceForm('2027-01-07');
+  has(E('attHint'), '전일: 당직 2일 / 주간·야간 1일 공제 · 환산시간은 당직 최대 960분, 주·야 최대 480분', '당직 복무 폼 안내 문구');
+  E('attType').value = '연가'; E('attScope').value = '전일'; E('attReason').value = '';
+  App.saveAttendance(evt(), '2027-01-07', null);
+  has(E('modalBody'), '실제 1440분 · 환산 960분', '당직 전일 연가 — 실제 1440분·환산 960분');
+  has(E('modalBody'), '연차 2일', '당직 전일 연가 — 연차 2일');
+  has(E('modalBody'), '공제 2일', '당직 전일 연가 — 공제 2일');
+  has(E('modalBody'), '자동 판정: <b>0분 (미인정)</b>', '당직 전일 연가 — 공동근무 0분');
+  has(E('leaveSection'), '전일 연가는 주간·야간 1일(당직 2일)', '연차 현황에 당직 전일 2일 안내');
+  App.deleteAttendance('2027-01-07', S().data['2027-01-07'].attendance[0].id);
+  answerAsk(true);
+  ok(!(S().data['2027-01-07'] && S().data['2027-01-07'].attendance), '당비비비 — 연가 삭제 후 정리');
+  E('modalClose')._listeners.click[0]();
+  App.jumpMonth(2027, 1);
+  has(noComma(E('summarySection')._html), '722930', '연가 삭제 후 수당 원복(722,930원)');
+
+  // 3조 보기 — 4조가 당비비비이면 작은 글씨 '당N팀'(01-05 3팀 → 01-06 4팀 → 01-07 1팀 → 01-08 2팀)
+  switchTab('center'); App.setTeam(1); App.jumpMonth(2027, 1);
+  App.jumpMonth(2027, 2);
+  has(E('counterpart'), '3조 기준 · 당비비 · 달력의 작은 글씨는 4조 당직팀', '3조 기준 안내 — 당비비비는 4조 당직팀');
+  has(cellOf('2027-02-04'), '<span class="cp">당1팀</span>', '3조 달력 02-04 4조 당1팀');
+  App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-05'), '<span class="cp">당3팀</span>', '3조 달력 01-05 4조 당3팀');
+  has(cellOf('2027-01-06'), '<span class="cp">당4팀</span>', '3조 달력 01-06 4조 당4팀');
+  has(cellOf('2027-01-07'), '<span class="cp">당1팀</span>', '3조 달력 01-07 4조 당1팀');
+  has(cellOf('2027-01-08'), '<span class="cp">당2팀</span>', '3조 달력 01-08 4조 당2팀');
+  has(cellOf('2027-01-05'), 'shift-empty" aria-hidden="true">&nbsp;</span><span class="cp">당3팀</span>', '3조 달력 비번일에도 빈 배지 바로 뒤에 당N팀 정렬');
+  hasNot(cellOf('2027-01-04'), '<span class="cp">', '3조 달력 기준일 전(01-04)에는 4조 표시 없음');
+  App.openDay('2027-01-07');
+  has(E('modalBody'), 'cp-line">4조 당1팀', '3조 보기 상세 모달의 4조 당직팀 줄');
+  E('modalClose')._listeners.click[0]();
+  switchTab('office'); App.jumpMonth(2027, 1);
+
+  // 설정에서 주야비휴로 골라만 두고 저장하지 않으면 달력·안내는 당비비비 유지
+  E('btnSettings')._listeners.click[0]();
+  ok(E('setOfficePattern').value === 'dbbb', '설정에 저장된 4조 근무형태(당비비비) 표시');
+  App.setOfficePattern('jybh');
+  ok(E('setOfficePattern').value === 'jybh' && E('setOfficeTeam1').options[0].text === '주간' && E('setOfficeTeam1').options[3].text === '휴무', '주야비휴로 되돌리면 팀 선택지도 주간·야간·비번·휴무');
+  has(E('modalBody'), '4조 · 주야비휴', '4조 그룹 제목이 4조 · 주야비휴로');
+  hasNot(E('modalBody'), '4일마다 반복</p>', '주야비휴에는 당비비비 예시 줄 없음');
+  E('modalClose')._listeners.click[0]();
+  App.jumpMonth(2027, 2);
+  has(E('counterpart'), '4조 기준 · 당비비비(24시간 근무 후 3일 휴무) · 달력의 작은 글씨는 3조 당직팀', '저장 전에는 달력·안내문이 당비비비 그대로');
+  App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-07'), '<span class="badge shift-당">당직</span>', '저장 전에는 01-07 당직 배지 그대로');
+
+  // 기본값 복원 — 주야비휴 + 기본 기준일·기본 순서로 복원
+  E('btnSettings')._listeners.click[0]();
+  App.resetSchedules();
+  has(E('confirmMessage'), '근무표 순환 기준(3조·4조)을 기본값(3조 당비비 · 4조 주야비휴)으로 되돌릴까요', '기본값 복원 확인 메시지(4조 주야비휴)');
+  answerAsk(false);
+  ok(S().settings.officeSchedule.pattern === 'dbbb', '복원 취소 시 당비비비 유지');
+  App.resetSchedules();
+  answerAsk(true);
+  ok(S().settings.officeSchedule.pattern === 'jybh' && S().settings.officeSchedule.anchorDate === '2027-01-05' && S().settings.officeSchedule.offsets.join(',') === '2,1,0,3', '기본값 복원 → 4조 주야비휴·기본 기준일(2027-01-05)·기본 순서(2,1,0,3)');
+  ok(E('setOfficePattern').value === 'jybh', '복원 후 설정 화면도 주야비휴');
+  E('modalClose')._listeners.click[0]();
+  App.jumpMonth(2027, 1);
+  App.jumpMonth(2027, 2);
+  has(E('counterpart'), '4조 기준 · 주야비휴 · 달력의 작은 글씨는 3조 당직팀', '복원 후 4조 주야비휴 안내 복귀');
+  has(cellOf('2027-02-04'), '<span class="cp cp-t3">센3팀</span>', '복원 후 2월 4일 3조 당직 3팀(기본 2→3→1 순환)');
+  App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', '복원 후 01-07 1팀 주간 배지 복귀');
+  has(noComma(E('summarySection')._html), '538370', '복원 후 1월 전체 수당 538,370원 복귀');
+
+  // 목록에 없는 근무형태 값은 무시
+  E('btnSettings')._listeners.click[0]();
+  App.setOfficePattern('없는형태');
+  ok(E('setOfficePattern').value === 'jybh', '목록에 없는 4조 근무형태는 무시');
+  E('modalClose')._listeners.click[0]();
+
+  // 예전 저장값(4조 근무형태 없음) → 주야비휴(jybh)로 보충
+  var legacyPatState = JSON.parse(JSON.stringify(S()));
+  delete legacyPatState.settings.officeSchedule.pattern;
+  E('importFile')._listeners.change[0]({ target: { files: [{ _state: legacyPatState }] } });
+  ok(E('confirmDialog').open === true, '근무형태 없는 예전 저장값 불러오기 확인');
+  answerAsk(true);
+  App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', '근무형태 없는 예전 저장값 → 주야비휴로 표시');
+  App.setTeam(1);
+  ok(S().settings.officeSchedule.pattern === 'jybh', '보충된 jybh가 저장에도 반영');
 
   console.log('\n================================================');
   console.log('UI 통과 ' + passed + '건' + (failed ? ', 실패 ' + failed + '건' : ''));

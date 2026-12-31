@@ -22,7 +22,7 @@
   --c-duty: #ea580c;
   --c-leave: #16a34a;
   --c-standby: #0d9488;
-  /* 센터 당직팀(센1·센2·센3팀) 글자색 — 같은 팀은 늘 같은 색 */
+  /* 3조 당직팀(센1·센2·센3팀) 글자색 — 같은 팀은 늘 같은 색 */
   --cp-t1: #2563EB;
   --cp-t2: #047857;
   --cp-t3: #C2410C;
@@ -449,7 +449,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 9.5px; color: var(--muted); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums;
 }
-/* 센터 당직팀 글자색 — 달력(.cp)과 상세 모달(.cp-line)에서 같은 팀끼리 같은 색.
+/* 3조 당직팀 글자색 — 달력(.cp)과 상세 모달(.cp-line)에서 같은 팀끼리 같은 색.
    크기·줄 높이는 기존 .cp 그대로 두어 정렬이 틀어지지 않게 합니다. */
 .cal-cell .cp.cp-t1, .day-head .cp-line.cp-t1 { color: var(--cp-t1); font-weight: 700; }
 .cal-cell .cp.cp-t2, .day-head .cp-line.cp-t2 { color: var(--cp-t2); font-weight: 700; }
@@ -680,7 +680,7 @@ form.stack { display: grid; gap: 10px; }
 .theme-card .theme-dots i { width: 14px; height: 14px; border-radius: 50%; display: block; box-shadow: 0 0 0 1px rgba(0, 0, 0, .06) inset; }
 .theme-card .theme-check { position: absolute; top: 8px; right: 9px; font-size: 12px; font-weight: 900; color: var(--accent); }
 
-/* 아주 좁은 화면: 상황실 4팀 선택을 2줄로 */
+/* 아주 좁은 화면: 4조 4팀 선택을 2줄로 */
 @media (max-width: 360px) {
   .row4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

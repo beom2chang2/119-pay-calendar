@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>119근무수당</title>
 <meta property="og:title" content="119근무수당 — 교대근무 달력·초과근무수당">
-<meta name="description" content="소방 교대근무 달력(상황실 4조 주야비휴·센터 3조 당비비·내근)과 초과근무·야간·휴일수당을 자동 계산합니다. 모든 기록은 이 기기 브라우저에만 저장됩니다.">
+<meta name="description" content="소방 교대근무 달력(4조 주야비휴·당비비비, 3조 당비비, 내근)과 초과근무·야간·휴일수당을 자동 계산합니다. 모든 기록은 이 기기 브라우저에만 저장됩니다.">
 <meta name="theme-color" content="#3182F6">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="119근무수당">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 <div class="app">
@@ -30,9 +30,9 @@
   </header>
 
   <nav class="mode-tabs" id="modeTabs" role="tablist" aria-label="근무 기준 선택">
-    <button type="button" role="tab" data-mode="office">상황실 기준 (4조)</button>
-    <button type="button" role="tab" data-mode="center">센터 기준 (3조 당비비)</button>
-    <button type="button" role="tab" data-mode="desk">내근 기준</button>
+    <button type="button" role="tab" data-mode="office">4조</button>
+    <button type="button" role="tab" data-mode="center">3조</button>
+    <button type="button" role="tab" data-mode="desk">내근</button>
   </nav>
 
   <main class="container">
@@ -90,9 +90,9 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 
-<script src="calc.js?v=12"></script>
-<script src="app.js?v=12"></script>
-<!-- 버전 쿼리(?v=12)를 처리하지 못하는 실행 환경(일부 앱 웹뷰 등)을 위한 안전망:
+<script src="calc.js?v=13"></script>
+<script src="app.js?v=13"></script>
+<!-- 버전 쿼리(?v=13)를 처리하지 못하는 실행 환경(일부 앱 웹뷰 등)을 위한 안전망:
      버전이 붙은 파일이 로드되지 않으면 쿼리 없는 파일을 한 번 더 불러옵니다. -->
 <script>
 (function () {

@@ -3,7 +3,7 @@
  * 브라우저에서는 window.ShiftCalc, Node.js에서는 module.exports로 사용합니다.
  *
  * 포함 기능
- *  - 교대근무표(2027-01-05 전환: 3조 당비비 → 상황실 4조 주야비휴 / 센터 3조 당비비 유지)
+ *  - 교대근무표(2027-01-05 전환: 3조 당비비 → 4조 주야비휴 / 3조 당비비 유지 · 4조는 당비비비로 변경 가능)
  *  - 공휴일(2026·2027년 내장 + 사용자 추가 공휴일)
  *  - 복무사항(연가·특별휴가·교육·출장·지참·지각·외출·조퇴·반가 등) 환산시간·일수
  *  - 공동근무(인수인계, 설정한 공동근무 분) 자동 인정/미인정(연속근무·지참·조기출근 중복 등)
@@ -24,14 +24,20 @@
    * 상수
    * ------------------------------------------------------------------ */
   // 근무표 순환 기준(설정에서 변경 가능). 아래 기본값은 2027-01-05 전환 당시 값 그대로입니다.
-  //  센터(3조 당비비): 기준일 2팀 → 3팀 → 1팀 → 2팀 … (3일 주기)
+  //  3조(당비비): 기준일 2팀 → 3팀 → 1팀 → 2팀 … (3일 주기)
   var DEFAULT_CENTER_SCHEDULE = { anchorDate: '2027-01-01', order: [2, 3, 1] };
-  //  상황실(4조 주야비휴): 기준일 각 팀의 패턴 위치(주간=0, 야간=1, 비번=2, 휴무=3)
+  // 4조 근무형태(설정에서 선택): jybh = 주야비휴, dbbb = 당비비비(당직 24시간 → 비번 → 비번 → 비번, 1일 근무 + 3일 휴무)
+  //  주야비휴: offsets 인덱스가 곧 그날의 근무(0=주간, 1=야간, 2=비번, 3=휴무)
+  //  당비비비: offsets 인덱스가 곧 당직일차(0=1일차 당직, 1=2일차 비번1, 2=3일차 비번2, 3=4일차 비번3)
+  var OFFICE_PATTERN_LABELS = { jybh: '주야비휴', dbbb: '당비비비' };
+  var FOUR_PATTERNS = { jybh: ['주', '야', '비', '휴'], dbbb: ['당', '비', '비', '비'] };
+  var DEFAULT_OFFICE_PATTERN = 'jybh';
+  // 4조(주야비휴): 기준일 각 팀의 패턴 위치(주간=0, 야간=1, 비번=2, 휴무=3)
   //   기본값 1팀=비번(2), 2팀=야간(1), 3팀=주간(0), 4팀=휴무(3)
   //   → 01-05: 3팀 주간 · 2팀 야간 · 1팀 비번 · 4팀 휴무, 1팀은 01-07 주간 · 01-08 야간 · 01-09~10 비/휴 · 01-11 주간
-  var DEFAULT_OFFICE_SCHEDULE = { anchorDate: '2027-01-05', offsets: [2, 1, 0, 3] };
+  var DEFAULT_OFFICE_SCHEDULE = { anchorDate: '2027-01-05', offsets: [2, 1, 0, 3], pattern: DEFAULT_OFFICE_PATTERN };
   var BASE_DAY = DEFAULT_CENTER_SCHEDULE.anchorDate;        // 3조 당비비 기본 기준일(인덱스 0)
-  var TRANSITION = DEFAULT_OFFICE_SCHEDULE.anchorDate;      // 상황실 4조 주야비휴 기본 전환일
+  var TRANSITION = DEFAULT_OFFICE_SCHEDULE.anchorDate;      // 4조 기본 전환일
   var FOUR_PATTERN = ['주', '야', '비', '휴'];
   var FOUR_OFFSETS = DEFAULT_OFFICE_SCHEDULE.offsets.slice();
 
@@ -190,11 +196,19 @@
     var order = isValidCenterOrder(src.order) ? src.order.map(toShiftInt) : DEFAULT_CENTER_SCHEDULE.order.slice();
     return { anchorDate: anchor, order: order };
   }
+  // 4조 근무형태 값 보정 — 없거나 잘못된 값이면 기본값(jybh 주야비휴)으로 되돌립니다.
+  function normalizeOfficePattern(p) {
+    return (typeof p === 'string' && Object.prototype.hasOwnProperty.call(FOUR_PATTERNS, p)) ? p : DEFAULT_OFFICE_PATTERN;
+  }
+  function isValidOfficePattern(p) {
+    return typeof p === 'string' && Object.prototype.hasOwnProperty.call(FOUR_PATTERNS, p);
+  }
   function normalizeOfficeSchedule(s) {
     var src = s && typeof s === 'object' ? s : {};
     var anchor = isStrictDate(src.anchorDate) ? String(src.anchorDate) : DEFAULT_OFFICE_SCHEDULE.anchorDate;
     var offsets = isValidOfficeOffsets(src.offsets) ? src.offsets.map(toShiftInt) : DEFAULT_OFFICE_SCHEDULE.offsets.slice();
-    return { anchorDate: anchor, offsets: offsets };
+    var pattern = normalizeOfficePattern(src.pattern);
+    return { anchorDate: anchor, offsets: offsets, pattern: pattern };
   }
   function normalizeSchedules(schedules) {
     var src = schedules && typeof schedules === 'object' ? schedules : {};
@@ -215,8 +229,8 @@
   /**
    * date의 내 근무 구분.
    * @param {string} date 'YYYY-MM-DD'
-   * @param {string} mode 'office'(상황실 기준) | 'center'(센터 기준) | 'desk'(내근)
-   * @param {number} team 1..4 (센터는 1..3)
+   * @param {string} mode 'office'(4조) | 'center'(3조) | 'desk'(내근)
+   * @param {number} team 1..4 (3조는 1..3)
    * @param {object} [schedules] { centerSchedule, officeSchedule } — 생략하면 기본 기준
    * @returns {string} '주'|'야'|'당'|'비'|'휴'|'미'
    */
@@ -227,24 +241,35 @@
       if (team < 1 || team > 3) return '미';
       return centerDutyTeam(date, sc.centerSchedule) === team ? '당' : '비';
     }
-    // 상황실 기준
+    // 4조 (주야비휴 또는 당비비비)
     var anchor = dateToNum(sc.officeSchedule.anchorDate);
     var dayNum = dateToNum(date);
-    if (dayNum < anchor) { // 전환일 전: 센터와 같은 3조 당비비, 4팀은 편성 전
+    if (dayNum < anchor) { // 기준일 전: 3조와 같은 3조 당비비, 4팀은 편성 전
       if (team === 4) return '미';
       if (team < 1 || team > 3) return '미';
       return centerDutyTeam(date, sc.centerSchedule) === team ? '당' : '비';
     }
     if (team < 1 || team > 4) return '미';
     var pos = (((dayNum - anchor + sc.officeSchedule.offsets[team - 1]) % 4) + 4) % 4;
-    return FOUR_PATTERN[pos];
+    return FOUR_PATTERNS[sc.officeSchedule.pattern][pos];
   }
 
   // 반대편(다른 화면) 근무 정보
   function getCounterpart(date, mode, schedules) {
     var sc = normalizeSchedules(schedules);
     if (mode === 'center') {
-      if (dateToNum(date) < dateToNum(sc.officeSchedule.anchorDate)) return { type: 'none', text: '' }; // 전환 전에는 상황실=센터 동일
+      if (dateToNum(date) < dateToNum(sc.officeSchedule.anchorDate)) return { type: 'none', text: '' }; // 기준일 전에는 4조=3조 동일
+      if (sc.officeSchedule.pattern === 'dbbb') {
+        // 당비비비: 그날 당직인 4조 팀 한 곳 → '4조 당N팀'
+        var duties = [];
+        for (var dt = 1; dt <= 4; dt++) {
+          if (getShift(date, 'office', dt, sc) === '당') duties.push(dt);
+        }
+        return {
+          type: 'office', day: [], night: [], duty: duties,
+          text: '4조 당' + duties.join(',') + '팀'
+        };
+      }
       var days = [], nights = [];
       for (var t = 1; t <= 4; t++) {
         var s = getShift(date, 'office', t, sc);
@@ -253,12 +278,12 @@
       }
       return {
         type: 'office', day: days, night: nights,
-        text: '상황실 주' + days.join(',') + ' / 야' + nights.join(',')
+        text: '4조 주' + days.join(',') + ' / 야' + nights.join(',')
       };
     }
     if (mode === 'office') {
       var ct = centerDutyTeam(date, sc.centerSchedule);
-      return { type: 'center', centerTeam: ct, text: '센터 당직 ' + ct + '팀' };
+      return { type: 'center', centerTeam: ct, text: '3조 당직 ' + ct + '팀' };
     }
     return { type: 'none', text: '' };
   }
@@ -1061,7 +1086,9 @@
 
     // 근무표
     DEFAULT_CENTER_SCHEDULE: DEFAULT_CENTER_SCHEDULE, DEFAULT_OFFICE_SCHEDULE: DEFAULT_OFFICE_SCHEDULE,
+    OFFICE_PATTERN_LABELS: OFFICE_PATTERN_LABELS, FOUR_PATTERNS: FOUR_PATTERNS, DEFAULT_OFFICE_PATTERN: DEFAULT_OFFICE_PATTERN,
     normalizeCenterSchedule: normalizeCenterSchedule, normalizeOfficeSchedule: normalizeOfficeSchedule,
+    normalizeOfficePattern: normalizeOfficePattern, isValidOfficePattern: isValidOfficePattern,
     normalizeSchedules: normalizeSchedules, isValidCenterOrder: isValidCenterOrder, isValidOfficeOffsets: isValidOfficeOffsets,
     dayIndex: dayIndex, centerDutyTeam: centerDutyTeam, getShift: getShift, getCounterpart: getCounterpart,
     shiftTimeText: shiftTimeText, shiftHoursHours: shiftHoursHours,
