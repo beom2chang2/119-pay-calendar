@@ -309,7 +309,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v21', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v22', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -1507,7 +1507,7 @@
   has(E('modalBody'), '연차 · 공동근무', 'v20 ④ 연차·공동근무');
   has(E('modalBody'), '내보내기 · 백업', 'v20 ⑤ 내보내기·백업');
   has(E('modalBody'), '앱 버전', 'v20 ⑤ 앱 버전');
-  has(E('modalBody'), '버전 v21', 'v20 ⑤ 버전 v20');
+  has(E('modalBody'), '버전 v22', 'v20 ⑤ 버전 v20');
   has(E('modalBody'), '데이터 초기화', 'v20 ⑤ 데이터 초기화');
   // 그룹 펼침 상태 저장 — openSettingsGroup('look') 후에도 ① 은 그대로, ② 열림
   App.openSettingsGroup('look');
@@ -1653,6 +1653,117 @@
   has(cellOf(dDaySpecial), '<span class="badge shift-주">주간</span>', 'v21 정리 후 특별휴가 날짜 주간 배지 복귀');
   has(cellOf(dDutyLeave), '<span class="badge shift-당">당직</span>', 'v21 정리 후 당직 전일 연가 날짜 당직 배지 복귀');
   ok((E('calGrid')._html.match(/class="badge shift-leave/g) || []).length === 0, 'v21 정리 후 복무 배지 0일');
+
+  console.log('\n■ UI 21. v22 — 예상수당 월 이동 버튼(‹ ›) · 좌우 스와이프');
+  function sumNavClick(dir) {
+    var ls = E('summarySection')._listeners.click || [];
+    ok(ls.length > 0, 'v22 요약 섹션 클릭 리스너 등록');
+    ls.forEach(function (fn) {
+      fn({ target: { closest: function (sel) { return sel === '[data-sum-move]' ? { getAttribute: function (k) { return k === 'data-sum-move' ? String(dir) : null; } } : null; } } });
+    });
+  }
+  function fakeTarget(o) {
+    var t = { tagName: o.tagName || 'DIV', className: o.className || '', nodeType: 1, parentNode: o.parentNode || null };
+    if (o.clientWidth !== undefined) t.clientWidth = o.clientWidth;
+    if (o.scrollWidth !== undefined) t.scrollWidth = o.scrollWidth;
+    if (o.overflowX) t.style = { overflowX: o.overflowX };
+    return t;
+  }
+  function swipeOn(hostId, x1, y1, x2, y2, target, mid) {
+    var ls = E(hostId)._listeners || {};
+    var st = (ls.touchstart || [])[0], mv = (ls.touchmove || [])[0], en = (ls.touchend || [])[0];
+    if (!st || !mv || !en) { ok(false, 'v22 ' + hostId + ' 터치 리스너 없음'); return; }
+    st({ touches: [{ clientX: x1, clientY: y1 }], target: target || fakeTarget({}) });
+    if (mid) mv({ touches: [{ clientX: mid.x, clientY: mid.y }], target: target || fakeTarget({}) });
+    en({ changedTouches: [{ clientX: x2, clientY: y2 }], target: target || fakeTarget({}), preventDefault: function () { }, stopPropagation: function () { } });
+  }
+
+  // 21-1) 4조·3조·내근 모두 — 요약 상단 월 이동 바(‹ 2027년 1월 ›) · 클릭 시 상단·요약 함께 이동
+  ['office', 'center', 'desk'].forEach(function (m) {
+    var mn = m === 'office' ? '4조' : (m === 'center' ? '3조' : '내근');
+    switchTab(m);
+    App.jumpMonth(2027, 1);
+    has(E('summarySection'), 'class="sum-nav"', 'v22 ' + mn + ' 요약 월 이동 바');
+    has(E('summarySection'), 'aria-label="이전 달"', 'v22 ' + mn + ' 요약 이전 달 버튼 aria-label');
+    has(E('summarySection'), 'aria-label="다음 달"', 'v22 ' + mn + ' 요약 다음 달 버튼 aria-label');
+    has(E('summarySection'), 'data-sum-move="-1"', 'v22 ' + mn + ' 요약 이전 달 버튼 data-sum-move');
+    has(E('summarySection'), 'data-sum-move="1"', 'v22 ' + mn + ' 요약 다음 달 버튼 data-sum-move');
+    has(E('summarySection'), 'id="sumMonthLabel">2027년 1월</span>', 'v22 ' + mn + ' 요약 월 라벨 2027년 1월');
+    ok(E('monthLabel').textContent === '2027년 1월', 'v22 ' + mn + ' 상단 월 라벨 2027년 1월');
+    sumNavClick(-1);
+    ok(E('monthLabel').textContent === '2026년 12월', 'v22 ' + mn + ' 요약 ‹ 클릭 → 상단 2026년 12월');
+    has(E('summarySection'), 'id="sumMonthLabel">2026년 12월</span>', 'v22 ' + mn + ' 요약 라벨 2026년 12월 동기화');
+    has(E('calGrid'), 'data-date="2026-12-01"', 'v22 ' + mn + ' 달력도 2026년 12월로 이동');
+    ok(E('summarySection').classList.contains('month-anim-prev') && E('calendarPanel').classList.contains('month-anim-prev'), 'v22 ' + mn + ' 이전 달 이동 → month-anim-prev');
+    sumNavClick(1);
+    ok(E('monthLabel').textContent === '2027년 1월', 'v22 ' + mn + ' 요약 › 클릭 → 2027년 1월');
+    ok(E('summarySection').classList.contains('month-anim-next') && E('calendarPanel').classList.contains('month-anim-next'), 'v22 ' + mn + ' 다음 달 이동 → month-anim-next');
+    sumNavClick(1);
+    ok(E('monthLabel').textContent === '2027년 2월', 'v22 ' + mn + ' 요약 › 두 번째 클릭 → 2027년 2월');
+    has(E('summarySection'), 'id="sumMonthLabel">2027년 2월</span>', 'v22 ' + mn + ' 요약 라벨 2027년 2월');
+    has(E('calGrid'), 'data-date="2027-02-01"', 'v22 ' + mn + ' 달력 2027년 2월 동기화');
+    var beforeClick = E('monthLabel').textContent;
+    (E('summarySection')._listeners.click || []).forEach(function (fn) { fn({ target: { closest: function () { return null; } } }); });
+    ok(E('monthLabel').textContent === beforeClick, 'v22 ' + mn + ' 요약의 버튼 바깥 클릭은 월 이동 없음');
+    App.moveMonth(-1);
+    ok(E('monthLabel').textContent === '2027년 1월', 'v22 ' + mn + ' App.moveMonth(-1) → 2027년 1월');
+  });
+  switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
+
+  // 21-2) 스와이프 리스너 등록 확인
+  ['calendarPanel', 'summarySection'].forEach(function (id) {
+    var ls = E(id)._listeners || {};
+    ok((ls.touchstart || []).length === 1 && (ls.touchmove || []).length === 1 && (ls.touchend || []).length === 1 && (ls.touchcancel || []).length === 1,
+      'v22 ' + id + ' 터치 리스너 4종(touchstart·touchmove·touchend·touchcancel)');
+  });
+
+  // 21-3) 달력 영역 스와이프 — 날짜 칸(.cal-cell 버튼) 위에서 시작
+  var calCell = fakeTarget({ tagName: 'BUTTON', className: 'cal-cell' });
+  swipeOn('calendarPanel', 300, 400, 220, 403, calCell);
+  ok(E('monthLabel').textContent === '2027년 2월', 'v22 달력 왼쪽 스와이프(-80) → 다음 달 2027년 2월');
+  has(E('summarySection'), 'id="sumMonthLabel">2027년 2월</span>', 'v22 스와이프 후 요약 라벨도 2027년 2월');
+  ok(E('summarySection').classList.contains('month-anim-next'), 'v22 스와이프 다음 달 → 슬라이드 피드백(next)');
+  swipeOn('calendarPanel', 200, 400, 280, 402, calCell);
+  ok(E('monthLabel').textContent === '2027년 1월', 'v22 달력 오른쪽 스와이프(+80) → 이전 달 2027년 1월');
+  ok(E('calendarPanel').classList.contains('month-anim-prev'), 'v22 스와이프 이전 달 → 슬라이드 피드백(prev)');
+  var cellChild = fakeTarget({ tagName: 'SPAN', className: 'badge shift-주', parentNode: calCell });
+  swipeOn('calendarPanel', 320, 400, 240, 404, cellChild);
+  ok(E('monthLabel').textContent === '2027년 2월', 'v22 날짜 칸 안쪽 배지에서 시작한 스와이프도 동작 → 2027년 2월');
+  App.jumpMonth(2027, 1);
+
+  // 21-4) 짧은 드래그 · 세로 스크롤 · 비율 경계 → 이동 안 함
+  swipeOn('calendarPanel', 300, 400, 270, 401, calCell);
+  ok(E('monthLabel').textContent === '2027년 1월', 'v22 짧은 드래그(-30) → 이동 없음');
+  swipeOn('calendarPanel', 300, 400, 230, 490, calCell);
+  ok(E('monthLabel').textContent === '2027년 1월', 'v22 세로 스크롤(dx=-70, dy=90) → 이동 없음');
+  swipeOn('calendarPanel', 300, 400, 230, 450, calCell);
+  ok(E('monthLabel').textContent === '2027년 1월', 'v22 대각선(dx=-70, dy=50, 비율 1.5 이하) → 이동 없음');
+  swipeOn('calendarPanel', 300, 400, 210, 405, calCell, { x: 298, y: 440 });
+  ok(E('monthLabel').textContent === '2027년 1월', 'v22 touchmove에서 세로 스크롤로 판정 → 이동 없음');
+
+  // 21-5) 멀티터치 · 입력/버튼/summary/가로 스크롤 요소 위에서 시작 → 무시
+  (E('calendarPanel')._listeners.touchstart || []).forEach(function (fn) { fn({ touches: [{ clientX: 300, clientY: 400 }, { clientX: 320, clientY: 420 }], target: calCell }); });
+  (E('calendarPanel')._listeners.touchend || []).forEach(function (fn) { fn({ changedTouches: [{ clientX: 220, clientY: 402 }], target: calCell, preventDefault: function () { }, stopPropagation: function () { } }); });
+  ok(E('monthLabel').textContent === '2027년 1월', 'v22 멀티터치(핀치) → 이동 없음');
+  var navBtn = fakeTarget({ tagName: 'BUTTON', className: 'btn icon sum-nav-btn' });
+  swipeOn('summarySection', 300, 300, 220, 302, navBtn);
+  ok(E('monthLabel').textContent === '2027년 1월', 'v22 요약 월 이동 버튼 위에서 시작한 스와이프 → 무시');
+  swipeOn('summarySection', 300, 300, 220, 302, fakeTarget({ tagName: 'SUMMARY' }));
+  ok(E('monthLabel').textContent === '2027년 1월', 'v22 계산 기준 접기(summary) 위 스와이프 → 무시');
+  swipeOn('summarySection', 300, 300, 220, 302, fakeTarget({ tagName: 'INPUT' }));
+  ok(E('monthLabel').textContent === '2027년 1월', 'v22 input 위 스와이프 → 무시');
+  swipeOn('summarySection', 300, 300, 220, 302, fakeTarget({ tagName: 'DIV', className: 'table-wrap', clientWidth: 300, scrollWidth: 600, overflowX: 'auto' }));
+  ok(E('monthLabel').textContent === '2027년 1월', 'v22 가로 스크롤 요소 위 스와이프 → 무시');
+
+  // 21-6) 요약 영역 스와이프 — 히어로 카드(DIV) 위에서 시작, 양방향
+  var heroDiv = fakeTarget({ tagName: 'DIV', className: 'hero' });
+  swipeOn('summarySection', 300, 300, 240, 301, heroDiv);
+  ok(E('monthLabel').textContent === '2027년 2월', 'v22 요약 왼쪽 스와이프(-60 경계) → 다음 달 2027년 2월');
+  has(E('calGrid'), 'data-date="2027-02-01"', 'v22 요약 스와이프 후 달력도 2027년 2월');
+  swipeOn('summarySection', 240, 300, 300, 301, heroDiv);
+  ok(E('monthLabel').textContent === '2027년 1월', 'v22 요약 오른쪽 스와이프(+60 경계) → 이전 달 2027년 1월');
+  has(E('summarySection'), 'id="sumMonthLabel">2027년 1월</span>', 'v22 요약 스와이프 후 요약 라벨 2027년 1월 복귀');
+  App.jumpMonth(2027, 1);
 
   console.log('\n================================================');
   console.log('UI 통과 ' + passed + '건' + (failed ? ', 실패 ' + failed + '건' : ''));

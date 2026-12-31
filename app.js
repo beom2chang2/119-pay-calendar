@@ -575,11 +575,21 @@
   }
   function kvSep() { return '<div class="sep"></div>'; }
 
+  // v22 — 예상수당(월간 요약) 영역 상단의 월 이동 바: ‹ 2027년 1월 ›
+  //   상단 달력의 월 선택과 늘 같은 view를 보고, 버튼을 누르면 changeMonth로 함께 이동합니다.
+  function summaryMonthNavHtml() {
+    return '<div class="sum-nav" role="group" aria-label="예상 수당 월 이동">' +
+      '<button type="button" class="btn icon sum-nav-btn" data-sum-move="-1" aria-label="이전 달">‹</button>' +
+      '<span class="sum-nav-label" id="sumMonthLabel">' + view.year + '년 ' + view.month + '월</span>' +
+      '<button type="button" class="btn icon sum-nav-btn" data-sum-move="1" aria-label="다음 달">›</button>' +
+      '</div>';
+  }
+
   function renderSummary() {
     var res = monthResult();
     var s = state.settings;
     var el = $('summarySection');
-    var html = '';
+    var html = summaryMonthNavHtml();
     if (res.mode === 'desk') {
       var d = res.desk;
       html += '<div class="sec-title"><h2>' + view.month + '월 예상 지급액</h2><small>' + res.rateYear + '년 · ' + esc(s.rank) + '</small></div>';
@@ -2139,12 +2149,127 @@
   /* ------------------------------------------------------------------ *
    * 월 이동 · 월 선택
    * ------------------------------------------------------------------ */
+  /* v22 — 월 전환 피드백: 달력·예상수당 요약이 진행 방향에서 살짝 밀려 들어옵니다(180ms).
+     prefers-reduced-motion 설정에서는 CSS에서 애니메이션을 끕니다. */
+  function playMonthMotion(dir) {
+    var cls = dir > 0 ? 'month-anim-next' : 'month-anim-prev';
+    ['calendarPanel', 'summarySection'].forEach(function (id) {
+      var el = $(id);
+      if (!el || !el.classList) return;
+      try {
+        el.classList.remove('month-anim-next');
+        el.classList.remove('month-anim-prev');
+        void el.offsetWidth; /* 같은 방향으로 연속 이동해도 애니메이션이 다시 시작되도록 */
+        el.classList.add(cls);
+      } catch (e) { }
+    });
+  }
   function changeMonth(delta) {
     var m = view.month + delta, y = view.year;
     while (m < 1) { m += 12; y--; }
     while (m > 12) { m -= 12; y++; }
     view = { year: y, month: m };
     saveView(); render();
+    playMonthMotion(delta);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * v22 — 좌우 스와이프로 달 이동 (달력·예상수당 요약 영역)
+   *   왼쪽으로 60px 이상 → 다음 달, 오른쪽으로 60px 이상 → 이전 달.
+   *   세로 스크롤(dy가 dx×1.5 이상)과 60px 미만 드래그, 멀티터치,
+   *   입력·버튼·<summary>·가로 스크롤 요소 위에서 시작한 터치는 무시합니다.
+   *   달력 날짜 칸(.cal-cell 버튼)은 달력의 주 스와이프 표면이라 허용하되,
+   *   스와이프로 월이 바뀐 직후 따라오는 클릭(날짜 상세 열림)은 한 번 막습니다.
+   * ------------------------------------------------------------------ */
+  var SWIPE_MIN_DX = 60;
+  var SWIPE_DIR_RATIO = 1.5;
+  var swipeCtx = null;
+  var swipeClickGuard = false;
+
+  function swipeTouch(e) {
+    if (!e) return null;
+    if (e.changedTouches && e.changedTouches.length) return e.changedTouches[0];
+    if (e.touches && e.touches.length) return e.touches[0];
+    return null;
+  }
+  function isHorizontalScroller(el) {
+    try {
+      if (!el || !(el.clientWidth > 0) || !(el.scrollWidth > el.clientWidth + 1)) return false;
+      var ox = '';
+      try { ox = (el.style && el.style.overflowX) || ''; } catch (e1) { }
+      if (!ox && typeof window.getComputedStyle === 'function') {
+        try { ox = window.getComputedStyle(el).overflowX || ''; } catch (e2) { }
+      }
+      return ox === 'auto' || ox === 'scroll';
+    } catch (err) { return false; }
+  }
+  function swipeIgnoreTarget(t) {
+    var el = t, depth = 0;
+    while (el && el.nodeType !== 9 && depth < 16) {
+      var tag = el.tagName ? String(el.tagName).toUpperCase() : '';
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'A' || tag === 'SUMMARY') return true;
+      if (tag === 'BUTTON') {
+        var cls = typeof el.className === 'string' ? el.className : '';
+        if (cls.indexOf('cal-cell') < 0) return true;
+      }
+      if (isHorizontalScroller(el)) return true;
+      el = el.parentNode;
+      depth++;
+    }
+    return false;
+  }
+  function suppressSwipeClick() {
+    swipeClickGuard = true;
+    try {
+      var guard = function (ev) {
+        if (!swipeClickGuard) return;
+        swipeClickGuard = false;
+        try { ev.preventDefault(); ev.stopPropagation(); } catch (e) { }
+        try { document.removeEventListener('click', guard, true); } catch (e2) { }
+      };
+      document.addEventListener('click', guard, true);
+      setTimeout(function () { swipeClickGuard = false; }, 350);
+    } catch (e3) { }
+  }
+  function swipeStart(e) {
+    swipeCtx = null;
+    if (!e || !e.touches || e.touches.length !== 1) return; /* 멀티터치(핀치 줌 등) 무시 */
+    if (swipeIgnoreTarget(e.target)) return;
+    var t = e.touches[0];
+    swipeCtx = { sx: t.clientX, sy: t.clientY, lx: t.clientX, ly: t.clientY, horiz: false };
+  }
+  function swipeMove(e) {
+    if (!swipeCtx) return;
+    if (!e || !e.touches || e.touches.length !== 1) { swipeCtx = null; return; }
+    var t = e.touches[0];
+    swipeCtx.lx = t.clientX; swipeCtx.ly = t.clientY;
+    var dx = t.clientX - swipeCtx.sx, dy = t.clientY - swipeCtx.sy;
+    if (!swipeCtx.horiz) {
+      /* 세로 움직임이 더 크면 페이지 스크롤로 보고 스와이프를 취소합니다. */
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { swipeCtx = null; return; }
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * SWIPE_DIR_RATIO) swipeCtx.horiz = true;
+    }
+  }
+  function swipeEnd(e) {
+    if (!swipeCtx) return;
+    var ctx = swipeCtx; swipeCtx = null;
+    var t = swipeTouch(e);
+    var ex = t ? t.clientX : ctx.lx, ey = t ? t.clientY : ctx.ly;
+    var dx = ex - ctx.sx, dy = ey - ctx.sy;
+    if (Math.abs(dx) < SWIPE_MIN_DX) return;                       /* 짧은 드래그·탭은 무시 */
+    if (Math.abs(dx) <= Math.abs(dy) * SWIPE_DIR_RATIO) return;    /* 수직 스크롤에 가까우면 무시 */
+    changeMonth(dx <= -SWIPE_MIN_DX ? 1 : -1);                     /* 왼쪽 드래그 → 다음 달, 오른쪽 → 이전 달 */
+    suppressSwipeClick();
+  }
+  function swipeCancel() { swipeCtx = null; }
+  function bindMonthSwipe(el) {
+    if (!el || typeof el.addEventListener !== 'function') return;
+    try {
+      el.addEventListener('touchstart', swipeStart, { passive: true });
+      el.addEventListener('touchmove', swipeMove, { passive: true });
+      el.addEventListener('touchend', swipeEnd, { passive: true });
+      el.addEventListener('touchcancel', swipeCancel, { passive: true });
+    } catch (e) { }
   }
   function jumpMonth(y, m) {
     view = { year: y, month: m };
@@ -2190,7 +2315,7 @@
    * ------------------------------------------------------------------ */
   window.App = {
     openDay: openDay, backToDay: backToDay, closeModal: closeModal,
-    setTeam: setTeam, jumpMonth: jumpMonth, openMonthPicker: openMonthPicker,
+    setTeam: setTeam, jumpMonth: jumpMonth, moveMonth: changeMonth, openMonthPicker: openMonthPicker,
     showAttendanceForm: showAttendanceForm, syncAttendanceForm: syncAttendanceForm, updateAttPreview: updateAttPreview,
     saveAttendance: saveAttendance, deleteAttendance: deleteAttendance,
     showExtraForm: showExtraForm, setExtraMode: setExtraMode, applyExtraPreset: applyExtraPreset, applyExtraMinutes: applyExtraMinutes, updateExtraPreview: updateExtraPreview, saveExtra: saveExtra, deleteExtra: deleteExtra,
@@ -2216,6 +2341,16 @@
   function bind() {
     $('prevMonth').addEventListener('click', function () { changeMonth(-1); });
     $('nextMonth').addEventListener('click', function () { changeMonth(1); });
+    /* v22 — 예상수당 요약 영역의 월 이동 버튼(‹ ›)과 달력·요약 좌우 스와이프 */
+    $('summarySection').addEventListener('click', function (e) {
+      var t = e && e.target;
+      var b = (t && typeof t.closest === 'function') ? t.closest('[data-sum-move]') : null;
+      if (!b) return;
+      var d = parseInt(b.getAttribute('data-sum-move'), 10);
+      if (d === -1 || d === 1) changeMonth(d);
+    });
+    bindMonthSwipe($('calendarPanel'));
+    bindMonthSwipe($('summarySection'));
     $('monthLabel').addEventListener('click', openMonthPicker);
     $('todayBtn').addEventListener('click', goToday);
     $('btnSettings').addEventListener('click', openSettings);
@@ -2257,7 +2392,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v21';
+  var APP_VERSION = 'v22';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;

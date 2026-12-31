@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="119근무수당">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="styles.css?v=21">
+<link rel="stylesheet" href="styles.css?v=22">
 </head>
 <body>
 <div class="app">
@@ -53,7 +53,7 @@
     <!-- 월 선택 바로 아래: 이번 달 예상 수당 · 남은 연가 · 다음 근무 (한 줄 3칸 카드) -->
     <section class="quick-strip" id="quickStrip" aria-label="이번 달 핵심 정보"></section>
 
-    <section class="panel calendar-panel" aria-label="근무 달력">
+    <section class="panel calendar-panel" id="calendarPanel" aria-label="근무 달력">
       <div class="counterpart" id="counterpart"></div>
       <div class="cal-weekdays" aria-hidden="true">
         <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
@@ -98,9 +98,9 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <input type="file" id="importFile" accept="application/json,.json" hidden>
 
-<script src="calc.js?v=21"></script>
-<script src="app.js?v=21"></script>
-<!-- 버전 쿼리(?v=21)를 처리하지 못하는 실행 환경(일부 앱 웹뷰 등)을 위한 안전망:
+<script src="calc.js?v=22"></script>
+<script src="app.js?v=22"></script>
+<!-- 버전 쿼리(?v=22)를 처리하지 못하는 실행 환경(일부 앱 웹뷰 등)을 위한 안전망:
      버전이 붙은 파일이 로드되지 않으면 쿼리 없는 파일을 한 번 더 불러옵니다. -->
 <script>
 (function () {

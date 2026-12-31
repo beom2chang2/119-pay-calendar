@@ -44,8 +44,8 @@ def static_checks():
     css = read("styles.css")
     calc = read("calc.js")
 
-    ok("CACHE_NAME = 'pay119-v21'" in sw, "sw.js 캐시 이름 pay119-v21")
-    ok("pay119-v18" not in sw and "pay119-v19" not in sw and "pay119-v20" not in sw, "sw.js에 예전 캐시 이름 잔재 없음")
+    ok("CACHE_NAME = 'pay119-v22'" in sw, "sw.js 캐시 이름 pay119-v22")
+    ok("pay119-v18" not in sw and "pay119-v19" not in sw and "pay119-v20" not in sw and "pay119-v21" not in sw, "sw.js에 예전 캐시 이름 잔재 없음")
     ok("cache: 'no-store'" in sw, "sw.js 네트워크 요청 no-store(네트워크 우선)")
     ok("ignoreSearch: true" in sw, "sw.js 캐시 찾을 때 ?v= 쿼리 무시")
     ok("self.skipWaiting()" in sw, "sw.js install에서 skipWaiting")
@@ -54,10 +54,10 @@ def static_checks():
     ok("req.mode === 'navigate'" in sw, "sw.js 페이지 이동 요청 처리")
     ok("self.addEventListener('message'" in sw, "sw.js 페이지 메시지(SKIP_WAITING) 처리")
 
-    ok('href="styles.css?v=21"' in html, "index.html styles.css?v=21")
-    ok('src="calc.js?v=21"' in html, "index.html calc.js?v=21")
-    ok('src="app.js?v=21"' in html, "index.html app.js?v=21")
-    ok('?v=18' not in html and '?v=19' not in html and '?v=20' not in html, "index.html에 ?v=18·19·20 잔재 없음")
+    ok('href="styles.css?v=22"' in html, "index.html styles.css?v=22")
+    ok('src="calc.js?v=22"' in html, "index.html calc.js?v=22")
+    ok('src="app.js?v=22"' in html, "index.html app.js?v=22")
+    ok('?v=18' not in html and '?v=19' not in html and '?v=20' not in html and '?v=21' not in html, "index.html에 ?v=18·19·20·21 잔재 없음")
     ok('data-theme="charcoal"' in html, "index.html <html data-theme=charcoal>(첫 화면 기본 다크)")
     ok('<meta name="theme-color" content="#101318">' in html, "index.html theme-color = 미드나잇 차콜 배경")
     ok('class="brand-icon"' in html and '<h1>119근무수당</h1>' in html, "index.html 앱 아이콘·앱 이름(119근무수당) 유지")
@@ -65,7 +65,7 @@ def static_checks():
     ok("updateViaCache: 'none'" in app, "app.js updateViaCache: 'none'")
     ok("'controllerchange'" in app, "app.js controllerchange 자동 새로고침")
     ok("'visibilitychange'" in app, "app.js 화면 복귀 시 업데이트 확인")
-    ok("APP_VERSION = 'v21'" in app, "app.js 버전 v21 표시")
+    ok("APP_VERSION = 'v22'" in app, "app.js 버전 v22 표시")
     ok("swReloading" in app, "app.js 이중 새로고침 방지 플래그(swReloading)")
 
     # v13 — 모드 탭 이름 4조 / 3조 / 내근, 4조 근무형태(주야비휴·당비비비)
@@ -403,7 +403,7 @@ def static_checks():
     ok(".mo-row .mo-btn:disabled { opacity: .32; cursor: default; }" in css, "styles.css 비활성 버튼 표시")
 
     # ---------- v20: 사용성(UI/UX) 개선 ----------
-    ok("pay119-v21" in sw, "v21 sw 캐시 이름 pay119-v21")
+    ok("pay119-v22" in sw, "v22 sw 캐시 이름 pay119-v22")
     ok('interactive-widget=resizes-content' in html, "v20 index.html viewport interactive-widget(키보드 대응)")
     ok('id="onboardBanner"' in html and 'id="quickStrip"' in html and 'id="toolbarMeta"' in html and 'id="transitionGuide"' in html, "v20 index.html 새 영역(첫 사용 안내·3칸 카드·팀·계급·전환 안내)")
     ok("[hidden] { display: none !important; }" in css, "v20 styles.css hidden 속성 강제 숨김")
@@ -451,6 +451,29 @@ def static_checks():
     sl_rule = m_sl.group(1) if m_sl else ""
     ok("text-overflow: ellipsis" in sl_rule and "white-space: nowrap" in sl_rule and "text-align: center" in sl_rule, "v21 styles.css 전일 복무 배지 가운데 정렬·말줄임")
 
+
+    # ---------- v22: 예상수당 월 이동 버튼 · 좌우 스와이프 ----------
+    ok('id="calendarPanel"' in html, "v22 index.html 달력 패널 id(calendarPanel)")
+    ok("function summaryMonthNavHtml()" in app and 'data-sum-move="-1"' in app and 'data-sum-move="1"' in app, "v22 app.js 요약 월 이동 버튼(‹ ›)")
+    ok('aria-label="이전 달">‹</button>' in app and 'aria-label="다음 달">›</button>' in app, "v22 요약 월 이동 버튼 aria-label(이전 달·다음 달)")
+    ok('id="sumMonthLabel">' + "' + view.year + '년 ' + view.month + '월</span>" in app, "v22 요약 월 라벨 연·월 표시")
+    ok("var html = summaryMonthNavHtml();" in app and "if (res.mode === 'desk') {" in app.split("var html = summaryMonthNavHtml();")[1][:120], "v22 4조·3조·내근 모두 요약 상단에 월 이동 바 표시")
+    ok("moveMonth: changeMonth" in app, "v22 App.moveMonth 공개")
+    ok("t.closest('[data-sum-move]')" in app and "if (d === -1 || d === 1) changeMonth(d);" in app, "v22 요약 월 이동 버튼 클릭 → changeMonth")
+    ok("var SWIPE_MIN_DX = 60;" in app and "var SWIPE_DIR_RATIO = 1.5;" in app, "v22 스와이프 임계값 60px·방향 비율 1.5")
+    ok("el.addEventListener('touchstart', swipeStart, { passive: true })" in app and "el.addEventListener('touchmove', swipeMove, { passive: true })" in app and "el.addEventListener('touchend', swipeEnd, { passive: true })" in app, "v22 터치 이벤트 passive 리스너")
+    ok("if (!e || !e.touches || e.touches.length !== 1) return; /* 멀티터치(핀치 줌 등) 무시 */" in app, "v22 멀티터치 무시")
+    ok("tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'A' || tag === 'SUMMARY'" in app and "if (cls.indexOf('cal-cell') < 0) return true;" in app, "v22 입력·버튼·summary 무시(달력 날짜 칸은 허용)")
+    ok("function isHorizontalScroller(el)" in app and "ox === 'auto' || ox === 'scroll'" in app, "v22 가로 스크롤 요소 스와이프 무시")
+    ok("if (Math.abs(dx) < SWIPE_MIN_DX) return;" in app and "if (Math.abs(dx) <= Math.abs(dy) * SWIPE_DIR_RATIO) return;" in app, "v22 짧은 드래그·세로 스크롤 무시")
+    ok("changeMonth(dx <= -SWIPE_MIN_DX ? 1 : -1);" in app, "v22 왼쪽 드래그 → 다음 달, 오른쪽 → 이전 달")
+    ok("function suppressSwipeClick()" in app, "v22 스와이프 뒤 따라오는 클릭 억제")
+    ok("bindMonthSwipe($('calendarPanel'));" in app and "bindMonthSwipe($('summarySection'));" in app, "v22 달력·요약 두 영역에 스와이프 연결")
+    ok("function playMonthMotion(dir)" in app and "el.classList.add(cls);" in app, "v22 월 전환 슬라이드 피드백")
+    ok(".sum-nav {" in css and ".sum-nav .btn.icon.sum-nav-btn {" in css and "width: 44px; height: 44px; min-height: 44px; padding: 0;" in css, "v22 styles.css 요약 월 이동 바·44px 터치 영역")
+    ok(".calendar-panel, #summarySection { touch-action: pan-y; }" in css, "v22 styles.css touch-action: pan-y")
+    ok("@keyframes monthSlideNext" in css and "@keyframes monthSlidePrev" in css and ".month-anim-next { animation: monthSlideNext .18s ease-out; }" in css and ".month-anim-prev { animation: monthSlidePrev .18s ease-out; }" in css, "v22 styles.css 방향성 슬라이드 애니메이션(180ms)")
+    ok("@media (prefers-reduced-motion: reduce) {\n  .month-anim-next, .month-anim-prev { animation: none; }" in css, "v22 styles.css 모션 최소화 설정 존중")
     print("\n■ 정적 점검(서비스 워커·버전 표기·v18 테마/CSS)")
     if failures:
         for f in failures:

@@ -751,3 +751,26 @@ form.stack { display: grid; gap: 10px; }
 /* ---------- 요약 히어로: 잠정 단가 적용 표시 ---------- */
 .hero-prov { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .hero-prov-note { font-size: 11px; color: var(--muted); font-weight: 600; line-height: 1.4; }
+
+/* ---------- v22: 예상수당 요약 월 이동 바 · 좌우 스와이프 ---------- */
+.sum-nav {
+  display: flex; align-items: center; gap: 6px; margin: 0 0 10px;
+  padding: 4px 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2);
+}
+.sum-nav .btn.icon.sum-nav-btn {
+  flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0;
+  font-size: 20px; line-height: 1; border-radius: 10px;
+}
+.sum-nav-label {
+  flex: 1; min-width: 0; text-align: center; font-size: 15px; font-weight: 800;
+  letter-spacing: -.01em; color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+/* 달력·예상수당 영역: 세로 스크롤은 그대로 두고, 가로 제스처만 스와이프로 받습니다 */
+.calendar-panel, #summarySection { touch-action: pan-y; }
+@keyframes monthSlideNext { from { opacity: .55; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes monthSlidePrev { from { opacity: .55; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+.month-anim-next { animation: monthSlideNext .18s ease-out; }
+.month-anim-prev { animation: monthSlidePrev .18s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .month-anim-next, .month-anim-prev { animation: none; }
+}
