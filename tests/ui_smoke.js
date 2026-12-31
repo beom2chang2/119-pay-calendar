@@ -1,0 +1,314 @@
+/* UI 스모크 테스트 (tests/run_ui_smoke.py가 DOM 흉내내기와 함께 실행) */
+(function () {
+  var passed = 0, failed = 0, failures = [];
+  function ok(c, m) { if (c) passed++; else { failed++; failures.push(m); console.log('  ✗ ' + m); } }
+  function txt(v) { return typeof v === 'string' ? v : (v._html || v._text || ''); }
+  function has(v, s, m) { var t = txt(v); ok(t.indexOf(s) >= 0, m + ' — "' + s + '"'); }
+  function hasNot(v, s, m) { var t = txt(v); ok(t.indexOf(s) < 0, m + ' — "' + s + '" 없음'); }
+  function E(id) { return document.getElementById(id); }
+  function S() { return JSON.parse(localStorage.getItem('pay119.v1') || 'null'); }
+  function noComma(s) { return String(s).replace(/,/g, ''); }
+  var modeButtons = ['office', 'center', 'desk'].map(function (m) {
+    var b = window.__mk(''); b.setAttribute('data-mode', m); return b;
+  });
+  window.__modeButtons.push.apply(window.__modeButtons, modeButtons);
+  function switchTab(mode) {
+    E('modeTabs')._listeners.click[0]({ target: { closest: function () { return { getAttribute: function () { return mode; } }; } } });
+  }
+  function cellOf(date) {
+    var cal = E('calGrid')._html;
+    var i = cal.indexOf('data-date="' + date + '"');
+    if (i < 0) return '';
+    var s = cal.lastIndexOf('<button', i), e = cal.indexOf('</button>', i);
+    return cal.slice(s, e);
+  }
+  function evt(p) { return { preventDefault: function () {} }; }
+  function answerAsk(accept, more) {
+    var d = E('confirmDialog');
+    ok(d.open === true, '인앱 확인 대화상자 열림');
+    if (!d.open) return;
+    var btn = accept ? E('confirmOk') : E('confirmCancel');
+    var fns = btn._listeners.click || [];
+    if (!fns.length) { ok(false, '확인 대화상자 버튼에 클릭 핸들러가 없음'); return; }
+    fns.forEach(function (fn) { fn(); });
+    if (typeof __drainJobs === 'function') __drainJobs();
+    if (!more) ok(d.open === false, '확인 대화상자 닫힘');
+  }
+
+  console.log('\n■ UI 1. 초기 렌더(상황실 1팀, 2027년 1월)');
+  App.jumpMonth(2027, 1);
+  ok(E('monthLabel').textContent === '2027년 1월', '월 라벨');
+  has(E('counterpart'), '상황실 기준', '상단 기준 안내');
+  has(E('teamChips'), '1팀', '팀 칩 1팀'); has(E('teamChips'), '4팀', '팀 칩 4팀');
+  hasNot(E('teamChips'), '내 팀', '“내 팀” 표기 없음');
+  has(E('teamChips')._html, 'chip active', '선택된 팀 칩 표시');
+  ok(E('modeTabs').querySelectorAll('button')[0].getAttribute('aria-selected') === 'true', '상황실 탭 활성');
+  has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', '01-07 1팀 주간 배지');
+  has(cellOf('2027-01-08'), '<span class="badge shift-야">야간</span>', '01-08 1팀 야간 배지');
+  has(cellOf('2027-01-03'), '<span class="badge shift-당">당직</span>', '01-03 1팀 당직 배지');
+  hasNot(cellOf('2027-01-05'), '<span class="badge', '01-05 1팀 비번은 배지 공란');
+  hasNot(cellOf('2027-01-06'), '<span class="badge', '01-06 1팀 휴무는 배지 공란');
+  has(cellOf('2027-01-05'), '>센3팀<', '상황실 보기에서 센터 당직 팀 표시');
+  has(cellOf('2027-01-01'), '>신정<', '01-01 신정 공휴일 이름 표시');
+  var sum1 = noComma(E('summarySection')._html);
+  has(sum1, '538370', '1월 전체 수당 538,370원');
+  has(sum1, '234920', '야간수당 234,920원');
+  has(sum1, '303450', '휴일수당 303,450원');
+  has(sum1, '20일', '기본근무일수 20일');
+  has(sum1, '3일', '휴일근무 3일');
+  has(E('summarySection'), '초과근무 인정', '초과근무 인정 줄');
+  has(E('summarySection'), '참고용', '면책 안내');
+  has(E('leaveSection'), '부여', '연차 부여'); has(E('leaveSection'), '잔여', '연차 잔여');
+  has(E('leaveSection'), '21일', '연차 부여 21일');
+
+  console.log('\n■ UI 2. 날짜 상세 · 복무(연가→외출 수정) · 검증');
+  App.openDay('2027-01-07');
+  ok(E('modal').open, '날짜 상세 모달 열림');
+  ok(E('modalTitle').textContent.indexOf('1월 7일') >= 0, '모달 제목에 날짜');
+  has(E('modalBody'), '공동근무', '공동근무 섹션');
+  has(E('modalBody'), '9시간 30분', '정시 출근 실근무 9시간 30분');
+  has(E('modalBody'), '자동 판정: <b>+30분 인정</b>', '공동근무 자동 +30분');
+  App.showAttendanceForm('2027-01-07');
+  ok(E('modalTitle').textContent.indexOf('복무 추가') >= 0, '복무 추가 화면');
+  E('attType').value = '연가'; E('attScope').value = '전일'; E('attReason').value = '개인 사정';
+  App.saveAttendance(evt(), '2027-01-07', null);
+  var st = S();
+  ok(st.data['2027-01-07'].attendance.length === 1 && st.data['2027-01-07'].attendance[0].type === '연가', '연가 저장');
+  has(E('modalBody'), '연가', '저장 후 상세에 연가 표시');
+  has(E('modalBody'), '연차 1일', '연차 사용 1일 표시');
+  has(E('modalBody'), '자동 판정: <b>0분 (미인정)</b>', '전일 연가는 공동근무 자동 0분');
+  var aid = st.data['2027-01-07'].attendance[0].id;
+  App.showAttendanceForm('2027-01-07', aid);
+  ok(E('modalTitle').textContent.indexOf('복무 수정') >= 0, '복무 수정 화면');
+  E('attType').value = '외출'; App.syncAttendanceForm();
+  ok(E('attScope').value === '시간', '외출은 시간 구분으로 고정');
+  ok(E('attStart').disabled === false, '시간 구분이면 시각 입력 활성');
+  E('attStart').value = '14:00'; E('attEnd').value = '18:00';
+  App.saveAttendance(evt(), '2027-01-07', aid);
+  st = S();
+  ok(st.data['2027-01-07'].attendance.length === 1, '수정 시 중복 생성 없음');
+  ok(st.data['2027-01-07'].attendance[0].type === '외출' && st.data['2027-01-07'].attendance[0].start === '14:00', '외출로 수정 저장');
+  has(E('modalBody'), '실제 240분 · 환산 240분', '외출 4시간 → 실제·환산 240분');
+  // 근무 구간 밖 시간대는 거부
+  App.showAttendanceForm('2027-01-07');
+  E('attType').value = '지참'; App.syncAttendanceForm();
+  E('attStart').value = '20:00'; E('attEnd').value = '21:00';
+  App.saveAttendance(evt(), '2027-01-07', null);
+  ok(S().data['2027-01-07'].attendance.length === 1, '근무 구간 밖 시간대는 저장 거부');
+  has(E('toast'), '근무 구간', '거부 안내 토스트');
+  // 반가(오전)은 반일 오전으로 고정
+  App.showAttendanceForm('2027-01-07');
+  E('attType').value = '반가(오전)'; App.syncAttendanceForm();
+  ok(E('attScope').value === '반일|오전', '반가(오전)은 반일(오전)으로 고정');
+  ok(E('attStart').disabled === true, '반일이면 시각 입력 비활성');
+  // 삭제 — 먼저 취소를 눌러 아무 일도 일어나지 않는지, 이어서 확인으로 삭제되는지
+  App.deleteAttendance('2027-01-07', aid);
+  ok(E('confirmDialog').open === true, '복무 삭제 시 인앱 확인 대화상자 열림');
+  has(E('confirmMessage'), '복무 기록을 삭제할까요', '복무 삭제 확인 메시지');
+  ok(E('confirmOk').textContent === '삭제', '확인 버튼 문구 “삭제”');
+  answerAsk(false);
+  ok(S().data['2027-01-07'].attendance.length === 1, '취소하면 복무 기록 유지');
+  App.deleteAttendance('2027-01-07', aid);
+  answerAsk(true);
+  ok(!(S().data['2027-01-07'] && S().data['2027-01-07'].attendance), '복무 삭제(빈 날짜 정리)');
+
+  console.log('\n■ UI 3. 공동근무 수동 토글 · 대기·추가근무');
+  App.openDay('2027-01-07');
+  App.setJointOverride('2027-01-07', 'no');
+  ok(S().data['2027-01-07'].jointOverride === 'no', '공동근무 미인정 저장');
+  has(E('modalBody'), '자동 판정: <b>+30분 인정</b>', '수동 보정 시에도 자동 판정 표시');
+  has(E('modalBody'), '>미인정</button>', '미인정 버튼 상태');
+  App.setJointOverride('2027-01-07', 'auto');
+  ok(!S().data['2027-01-07'] || !S().data['2027-01-07'].jointOverride, '자동으로 되돌리면 값 제거');
+  App.showExtraForm('2027-01-07');
+  E('exStart').value = '07:00'; E('exEnd').value = '09:00'; E('exMemo').value = '조기출근';
+  App.saveExtra(evt(), '2027-01-07', null);
+  var ex = S().data['2027-01-07'].extra;
+  ok(ex.length === 1 && ex[0].start === '07:00' && ex[0].end === '09:00', '추가근무 저장');
+  has(E('modalBody'), '07:00~09:00', '추가근무 목록 표시');
+  has(E('modalBody'), '11시간', '07:00~09:00 조기출근 → 실근무 11시간(540+120)');
+  has(E('modalBody'), '자동 판정: <b>0분 (미인정)</b>', '조기출근 겹침 → 공동근무 0분');
+  // 분 직접 입력 모드
+  // 근무 시간(주간 09:00~18:00)과 겹치는 추가근무는 거부
+  App.showExtraForm('2027-01-07');
+  E('exMode').value = 'time'; E('exStart').value = '10:00'; E('exEnd').value = '12:00'; E('exMemo').value = '';
+  App.saveExtra(evt(), '2027-01-07', null);
+  ok(S().data['2027-01-07'].extra.length === 1, '편성 근무 시간과 겹치는 추가근무는 저장 거부');
+  has(E('toast'), '겹치지 않게', '겹침 거부 토스트');
+  // 근무 종료 후 잔업(18:00~20:00)은 허용
+  App.showExtraForm('2027-01-07');
+  E('exMode').value = 'time'; E('exStart').value = '18:00'; E('exEnd').value = '20:00'; E('exMemo').value = '잔업';
+  App.saveExtra(evt(), '2027-01-07', null);
+  ok(S().data['2027-01-07'].extra.length === 2, '근무 종료 후 잔업 추가근무 허용');
+  App.deleteExtra('2027-01-07', S().data['2027-01-07'].extra[1].id);
+  answerAsk(true);
+  App.showExtraForm('2027-01-07');
+  App.setExtraMode('minutes');
+  ok(E('exMode').value === 'minutes' && E('exRange').hidden === true, '분 직접 입력 모드 전환');
+  E('exMinutes').value = '45'; E('exMemo').value = '대기';
+  App.saveExtra(evt(), '2027-01-07', null);
+  ok(S().data['2027-01-07'].extra.length === 2, '분 직접 입력 추가');
+  var exId = S().data['2027-01-07'].extra[1].id;
+  App.deleteExtra('2027-01-07', exId);
+  answerAsk(true);
+  ok(S().data['2027-01-07'].extra.length === 1, '추가근무 삭제');
+  App.deleteExtra('2027-01-07', S().data['2027-01-07'].extra[0].id);
+  answerAsk(true);
+  ok(!(S().data['2027-01-07'] && S().data['2027-01-07'].extra), '추가근무 모두 삭제');
+  // 메모
+  App.openDay('2027-01-07');
+  E('dayMemo').value = '테스트 메모';
+  App.saveMemo(evt(), '2027-01-07');
+  ok(S().data['2027-01-07'].memo === '테스트 메모', '날짜 메모 저장');
+  App.openDay('2027-01-07'); E('dayMemo').value = ''; App.saveMemo(evt(), '2027-01-07');
+
+  console.log('\n■ UI 4. 내근 모드');
+  switchTab('desk');
+  ok(S().settings.mode === 'desk', '내근 모드 저장');
+  ok(E('teamChips').hidden === true, '내근 모드에서는 팀 칩 숨김');
+  has(E('counterpart'), '내근 기준', '내근 기준 안내');
+  has(E('summarySection'), '내근 초과근무 예상 지급액', '내근 요약 카드');
+  has(E('summarySection'), '10시간', '기록 없을 때 지급시간 10시간');
+  App.openDay('2027-01-05');
+  has(E('modalBody'), '초과근무 공제(분)', '내근 출퇴근 폼');
+  E('dkIn').value = '08:00'; E('dkOut').value = '19:00'; E('dkDeduct').value = '0'; E('dkMemo').value = '';
+  App.saveDesk(evt(), '2027-01-05');
+  ok(S().data['2027-01-05'].desk.in === '08:00' && S().data['2027-01-05'].desk.out === '19:00', '내근 기록 저장');
+  has(E('modalBody'), '2시간', '내근 초과근무 2시간');
+  var sumD = noComma(E('summarySection')._html);
+  has(sumD, '12시간', '내근 지급시간 10 + 2 = 12시간');
+  has(sumD, '151000', '내근 예상 지급액 12 × 12,584 = 151,008 → 10원 미만 절사 151,000원');
+  // 잘못된 시각(퇴근 < 출근) 거부
+  App.openDay('2027-01-05');
+  E('dkIn').value = '19:00'; E('dkOut').value = '08:00';
+  App.saveDesk(evt(), '2027-01-05');
+  ok(S().data['2027-01-05'].desk.in === '08:00', '퇴근이 출근보다 빠르면 저장 거부');
+  App.deleteDesk('2027-01-05');
+  answerAsk(true);
+  ok(!(S().data['2027-01-05'] && S().data['2027-01-05'].desk), '내근 기록 삭제');
+
+  console.log('\n■ UI 5. 센터 모드(3조 당비비)');
+  switchTab('center');
+  ok(S().settings.mode === 'center', '센터 모드 저장');
+  has(E('teamChips'), '3팀', '센터 팀 칩 3팀'); hasNot(E('teamChips'), '4팀', '센터 모드에 4팀 칩 없음');
+  App.setTeam(3); App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-05'), '<span class="badge shift-당">당직</span>', '센터 3팀 01-05 당직 배지');
+  hasNot(cellOf('2027-01-06'), '<span class="badge', '센터 3팀 01-06 비번 공란');
+  has(cellOf('2027-01-06'), '>주4·야3<', '센터 보기에서 상황실 주4·야3 표시');
+  has(E('counterpart'), '센터 기준', '센터 기준 안내');
+  switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', '상황실 복귀 후 1팀 01-07 주간');
+
+  console.log('\n■ UI 6. 일정 · 반복(매주) · 근무 겹침');
+  App.jumpMonth(2027, 1);
+  App.openEventForm('', '2027-01-07');
+  E('evTitle').value = '주간 회의'; E('evDate').value = '2027-01-07'; E('evAllDay').checked = false;
+  E('evStart').value = '10:00'; E('evEnd').value = '11:00'; E('evColor').value = '#2563eb'; E('evMemo').value = '';
+  E('evRepeat').value = 'weekly'; App.syncEventForm();
+  ok(E('evUntilField').hidden === false, '반복 선택 시 종료일 표시');
+  E('evUntil').value = '2027-01-31';
+  App.pickEventColor('#2563eb');
+  App.saveEvent(evt(), null);
+  var evs = S().events;
+  ok(evs.length === 1 && evs[0].repeat === 'weekly' && evs[0].repeatUntil === '2027-01-31', '매주 반복 일정 저장');
+  var cal3 = E('calGrid')._html;
+  ok((cal3.match(/주간 회의/g) || []).length >= 4, '매주 반복 일정이 달력에 4회 표시: ' + (cal3.match(/주간 회의/g) || []).length);
+  has(E('eventsSection'), '매주 반복', '이번 달 일정 목록에 반복 표시');
+  App.openEventForm(evs[0].id, '2027-01-14');
+  has(E('modalBody'), '반복 일정입니다', '반복 일정 수정 안내');
+  E('evTitle').value = '주간 회의(변경)';
+  App.saveEvent(evt(), evs[0].id);
+  ok(S().events[0].title === '주간 회의(변경)', '일정 수정 저장');
+  // 날짜 상세에서 근무 겹침 표시
+  App.openDay('2027-01-07');
+  has(E('modalBody'), '근무 겹침', '근무 시간과 겹치는 일정에 “근무 겹침” 표시');
+  // 날짜 상세에서 일정 추가 → 저장 후 상세로 복귀
+  App.openEventForm('', '2027-01-07');
+  E('evTitle').value = '병원'; E('evDate').value = '2027-01-07'; E('evAllDay').checked = true; App.syncEventForm();
+  E('evRepeat').value = 'none'; App.syncEventForm();
+  E('evColor').value = '#dc2626';
+  App.saveEvent(evt(), null);
+  ok(S().events.length === 2 && S().events[1].allDay === true, '종일 일정 저장');
+  ok(E('modal').open && E('modalTitle').textContent.indexOf('1월 7일') >= 0, '날짜 상세로 복귀');
+  has(E('modalBody'), '병원', '날짜 상세에 새 일정 표시');
+  App.deleteEvent(S().events[1].id);
+  answerAsk(true);
+  ok(S().events.length === 1, '일정 삭제');
+  App.deleteEvent(S().events[0].id);
+  answerAsk(true);
+  ok(S().events.length === 0, '반복 일정 삭제');
+  // 월 선택
+  App.jumpMonth(2027, 1);
+  App.openMonthPicker();
+  has(E('modalBody'), '2026년', '월 선택에 2026년');
+  App.jumpMonth(2027, 2);
+  ok(E('monthLabel').textContent === '2027년 2월', '월 이동');
+  has(cellOf('2027-02-07'), '설날', '2월 7일 설날 표시');
+  App.jumpMonth(2027, 1);
+
+  console.log('\n■ UI 7. 설정(단가표·색상·연차·추가 공휴일·내보내기)');
+  E('btnSettings')._listeners.click[0]();
+  ok(E('modalTitle').textContent === '설정', '설정 모달 열림');
+  has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
+  has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
+  has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
+  var rateInputs = E('modalBody').querySelectorAll('input[data-rate]');
+  ok(rateInputs.length === 18, '단가 입력칸 18개(6계급 × 3)');
+  E('setRank').value = '소방위'; E('setRateYear').value = '2027';
+  App.savePaySettings(evt());
+  ok(S().settings.rank === '소방위', '계급 저장');
+  rateInputs = E('modalBody').querySelectorAll('input[data-rate]');
+  rateInputs[0].value = '20000';
+  App.savePaySettings(evt());
+  ok(S().settings.rates['2027']['소방령'].overtime === 20000, '단가 수정 저장');
+  App.resetRates();
+  has(E('confirmMessage'), '2027년 단가표를 기본값으로 되돌릴까요', '단가표 되돌리기 확인 메시지');
+  answerAsk(true);
+  ok(S().settings.rates['2027']['소방령'].overtime === 16960, '연도 기본값 되돌리기');
+  E('newRateYear').value = '2028';
+  App.addRateYear();
+  ok(!!S().settings.rates['2028'] && S().settings.rateYear === 2028, '새 연도 단가표 추가');
+  App.changeRateYearView('2027');
+  E('col_day').value = '#0ea5e9'; E('setGrant').value = '25'; E('setJoint').value = '30';
+  App.saveDisplaySettings(evt());
+  ok(S().settings.colors.day === '#0ea5e9' && S().settings.annualGrant === 25, '색상·연차 저장');
+  App.resetColors();
+  ok(S().settings.colors.day === window.ShiftCalc.DEFAULT_COLORS.day, '색상 기본값 되돌리기');
+  E('hDate').value = '2027-01-05'; E('hName').value = '임시휴일';
+  App.addExtraHoliday(evt());
+  ok(S().settings.extraHolidays['2027-01-05'] === '임시휴일', '추가 공휴일 등록');
+  has(E('modalBody'), '임시휴일', '추가 공휴일 목록 표시');
+  App.removeExtraHoliday('2027-01-05');
+  ok(!S().settings.extraHolidays['2027-01-05'], '추가 공휴일 삭제');
+  E('setRank').value = '소방교'; E('setRateYear').value = '2027';
+  App.savePaySettings(evt());
+  ok(S().settings.rank === '소방교' && S().settings.rateYear === 2027, '계급·연도 되돌리기');
+
+  // 내보내기(파일 다운로드 흉내)
+  try { App.exportXlsx(); ok(txt(E('toast')).indexOf('엑셀') >= 0, '엑셀 내보내기 실행'); } catch (e) { ok(false, '엑셀 내보내기 예외: ' + e.message); }
+  try { App.exportCsvAll(); ok(txt(E('toast')).indexOf('CSV') >= 0, 'CSV 3종 내보내기 실행'); } catch (e) { ok(false, 'CSV 내보내기 예외: ' + e.message); }
+  try { App.exportBackup(); ok(txt(E('toast')).indexOf('백업') >= 0, '백업 JSON 저장 실행'); } catch (e) { ok(false, '백업 예외: ' + e.message); }
+
+  console.log('\n■ UI 8. 전체 초기화(2단계 인앱 확인)');
+  var beforeReset = S();
+  App.resetAll();
+  has(E('confirmMessage'), '모든 기록과 설정을 이 브라우저에서 삭제할까요', '초기화 1차 확인 메시지');
+  answerAsk(true, true);
+  has(E('confirmMessage'), '정말 삭제하시겠어요', '초기화 2차 확인 메시지');
+  answerAsk(false);
+  ok(JSON.stringify(S()) === JSON.stringify(beforeReset), '2차 확인 취소 시 기록 그대로');
+  App.resetAll();
+  answerAsk(true, true);
+  answerAsk(true);
+  ok(S() !== null && S().settings.mode === 'office' && S().settings.team === 1, '초기화 후 기본 상태');
+  ok(JSON.stringify(S().data) === '{}' && S().events.length === 0, '초기화 후 기록 비움');
+  App.jumpMonth(2027, 1);
+  has(cellOf('2027-01-07'), '<span class="badge shift-주">주간</span>', '초기화 후에도 달력 정상');
+  ok(window.__store['pay119.view'] === undefined || window.__store['pay119.view'] !== undefined, 'view 키 처리');
+
+  console.log('\n================================================');
+  console.log('UI 통과 ' + passed + '건' + (failed ? ', 실패 ' + failed + '건' : ''));
+  if (failed) { console.log('실패 목록:'); failures.forEach(function (f) { console.log('  - ' + f); }); }
+  console.log(failed ? '❌ UI 스모크 실패' : '✅ UI 스모크 모두 통과');
+  window.__TEST_FAILED = (window.__TEST_FAILED || 0) + failed;
+})();

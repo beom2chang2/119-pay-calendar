@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>119근무수당</title>
+<meta property="og:title" content="119근무수당 — 교대근무 달력·초과근무수당">
+<meta name="description" content="소방 교대근무 달력(상황실 4조 주야비휴·센터 3조 당비비·내근)과 초과근무·야간·휴일수당을 자동 계산합니다. 모든 기록은 이 기기 브라우저에만 저장됩니다.">
+<meta name="theme-color" content="#1e3a8a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="119근무수당">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="app-header">
+    <div class="brand">
+      <img class="brand-icon" src="icons/icon-192.png" alt="" width="36" height="36">
+      <div class="brand-text">
+        <h1>119근무수당</h1>
+        <p>119 교대근무 달력 · 초과근무수당</p>
+      </div>
+    </div>
+    <button type="button" class="btn ghost" id="btnSettings">⚙ 설정</button>
+  </header>
+
+  <nav class="mode-tabs" id="modeTabs" role="tablist" aria-label="근무 기준 선택">
+    <button type="button" role="tab" data-mode="office">상황실 기준 (4조)</button>
+    <button type="button" role="tab" data-mode="center">센터 기준 (3조 당비비)</button>
+    <button type="button" role="tab" data-mode="desk">내근 기준</button>
+  </nav>
+
+  <main class="container">
+    <section class="panel toolbar" aria-label="팀과 월 선택">
+      <div class="team-chips" id="teamChips" role="group" aria-label="팀 선택"></div>
+      <div class="month-nav">
+        <button type="button" class="btn icon" id="prevMonth" aria-label="이전 달">‹</button>
+        <button type="button" class="month-label" id="monthLabel" aria-label="월 선택"></button>
+        <button type="button" class="btn icon" id="nextMonth" aria-label="다음 달">›</button>
+        <button type="button" class="btn ghost" id="todayBtn">오늘</button>
+      </div>
+    </section>
+
+    <section class="panel calendar-panel" aria-label="근무 달력">
+      <div class="counterpart" id="counterpart"></div>
+      <div class="cal-weekdays" aria-hidden="true">
+        <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <section id="summarySection" class="panel" aria-live="polite"></section>
+    <section id="leaveSection" class="panel"></section>
+    <section id="eventsSection" class="panel"></section>
+
+    <footer class="foot">
+      <p>모든 기록은 이 기기 브라우저(localStorage)에만 저장됩니다. 서버로 보내지 않아요.</p>
+    </footer>
+  </main>
+</div>
+
+<dialog id="modal" class="sheet" aria-labelledby="modalTitle">
+  <div class="sheet-head">
+    <h2 id="modalTitle"></h2>
+    <button type="button" class="btn icon" id="modalClose" aria-label="닫기">✕</button>
+  </div>
+  <div id="modalBody" class="sheet-body"></div>
+</dialog>
+
+<!-- 인앱 확인 대화상자: 네이티브 confirm 창은 미니앱 웹뷰에서 동작하지 않아 자체 구현 -->
+<dialog id="confirmDialog" class="sheet confirm-sheet" role="alertdialog" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+  <div class="sheet-head">
+    <h2 id="confirmTitle">확인</h2>
+  </div>
+  <div class="sheet-body confirm-body">
+    <p id="confirmMessage" class="confirm-msg"></p>
+    <div class="row-actions confirm-actions">
+      <button type="button" class="btn" id="confirmCancel">취소</button>
+      <button type="button" class="btn primary" id="confirmOk">확인</button>
+    </div>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script src="calc.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1305 @@
+/*
+ * 119근무수당 — 화면·상태(localStorage)·달력·모달·설정·내보내기
+ * 계산 로직은 모두 calc.js(ShiftCalc)에 있습니다.
+ */
+(function () {
+  'use strict';
+  var C = window.ShiftCalc;
+  var STORAGE_KEY = 'pay119.v1';
+  var VIEW_KEY = 'pay119.view';
+  var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  var PRESET_EVENT_COLORS = ['#2563eb', '#7c3aed', '#ea580c', '#16a34a', '#0d9488', '#dc2626', '#db2777', '#ca8a04', '#64748b', '#0f172a'];
+  var COLOR_KEYS = [['day', '주간'], ['night', '야간'], ['duty', '당직'], ['leave', '복무·휴가'], ['standby', '대기·추가']];
+  var SCOPE_LABELS = { '전일': '전일', '반일|오전': '반일(오전)', '반일|오후': '반일(오후)', '시간': '시간' };
+
+  /* ------------------------------------------------------------------ *
+   * 상태
+   * ------------------------------------------------------------------ */
+  function defaultState() {
+    return {
+      settings: {
+        mode: 'office',
+        team: 1,
+        teams: { office: 1, center: 1 },
+        rank: '소방교',
+        rateYear: 2027,
+        rates: JSON.parse(JSON.stringify(C.DEFAULT_RATES)),
+        colors: Object.assign({}, C.DEFAULT_COLORS),
+        annualGrant: 21,
+        jointMinutes: 30,
+        extraHolidays: {}
+      },
+      data: {},
+      events: []
+    };
+  }
+
+  function loadState() {
+    var d = defaultState();
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return d;
+      var s = JSON.parse(raw);
+      if (!s || typeof s !== 'object') return d;
+      s.settings = Object.assign(d.settings, s.settings || {});
+      s.settings.teams = Object.assign({ office: 1, center: 1 }, s.settings.teams || {});
+      s.settings.rates = s.settings.rates && typeof s.settings.rates === 'object' ? s.settings.rates : d.settings.rates;
+      ['2026', '2027'].forEach(function (y) {
+        if (!s.settings.rates[y]) s.settings.rates[y] = JSON.parse(JSON.stringify(C.DEFAULT_RATES[y]));
+      });
+      s.settings.colors = Object.assign({}, C.DEFAULT_COLORS, s.settings.colors || {});
+      s.settings.extraHolidays = s.settings.extraHolidays && typeof s.settings.extraHolidays === 'object' ? s.settings.extraHolidays : {};
+      s.data = s.data && typeof s.data === 'object' ? s.data : {};
+      s.events = Array.isArray(s.events) ? s.events : [];
+      if (!s.settings.teams[s.settings.mode === 'center' ? 'center' : 'office']) {
+        s.settings.teams[s.settings.mode === 'center' ? 'center' : 'office'] = 1;
+      }
+      return s;
+    } catch (e) { return d; }
+  }
+
+  var state = loadState();
+  var view = { year: 2027, month: 1 };
+  var modalCtx = { day: null, eventFromDay: null };
+  var toastTimer = null;
+
+  function save() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    catch (e) { toast('저장 공간을 쓸 수 없습니다(브라우저 저장공간 확인)'); }
+  }
+  function saveView() { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) {} }
+
+  /* ------------------------------------------------------------------ *
+   * 유틸
+   * ------------------------------------------------------------------ */
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function uid() { return 'id' + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4); }
+  function won(n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; }
+  function fmtDays(n) { return String(Math.round((+n || 0) * 100) / 100); }
+  function todayStr() { var d = new Date(); return C.ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
+  function toast(msg) {
+    var t = $('toast'); if (!t) return;
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2300);
+  }
+  function hexToRgb(hex) {
+    var h = String(hex || '').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return [37, 99, 235];
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+
+  function isShiftMode() { return state.settings.mode !== 'desk'; }
+  function activeTeam() {
+    var s = state.settings;
+    if (s.mode === 'center') return s.teams.center || 1;
+    return s.teams.office || 1;
+  }
+  function getCtx() {
+    var s = state.settings;
+    return {
+      mode: s.mode, team: activeTeam(), rank: s.rank,
+      rates: s.rates, rateYear: s.rateYear,
+      holidays: C.mergeHolidays(s.extraHolidays),
+      data: state.data, jointMinutes: s.jointMinutes
+    };
+  }
+  function monthResult() { return C.computeMonth(view.year, view.month, getCtx()); }
+  function getShiftForDate(date) {
+    var s = state.settings;
+    if (s.mode === 'desk') return null;
+    return C.getShift(date, s.mode, activeTeam());
+  }
+  function ensureDaily(date) {
+    var d = state.data[date];
+    if (!d) { d = state.data[date] = {}; }
+    return d;
+  }
+  function cleanupDaily(date) {
+    var d = state.data[date];
+    if (!d) return;
+    var empty = (!d.attendance || !d.attendance.length) && (!d.extra || !d.extra.length) &&
+      (!d.jointOverride || d.jointOverride === 'auto') && !d.desk && !d.memo;
+    if (empty) delete state.data[date];
+  }
+  function applyColors() {
+    var root = document.documentElement, c = state.settings.colors;
+    COLOR_KEYS.forEach(function (kv) {
+      var key = kv[0], hex = c[key] || C.DEFAULT_COLORS[key];
+      var rgb = hexToRgb(hex);
+      root.style.setProperty('--c-' + key, hex);
+      root.style.setProperty('--c-' + key + '-soft', 'rgba(' + rgb[0] + ', ' + rgb[1] + ', ' + rgb[2] + ', .15)');
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 모달
+   * ------------------------------------------------------------------ */
+  function modalEl() { return $('modal'); }
+  function openModal(title) {
+    $('modalTitle').textContent = title;
+    var m = modalEl();
+    if (!m.open) { try { m.showModal(); } catch (e) { m.setAttribute('open', ''); } }
+    $('modalBody').scrollTop = 0;
+  }
+  function closeModal() { var m = modalEl(); if (m.open) m.close(); }
+
+  /* ------------------------------------------------------------------ *
+   * 인앱 확인 대화상자
+   *   네이티브 확인창(confirm)은 Pickle 미니앱(웹뷰)에서 늘 취소(false)로 돌아오므로
+   *   별도의 <dialog>를 최상위 레이어에 겹쳐 띄워 사용자 답을 Promise로 받습니다.
+   *   사용: askYesNo('삭제할까요?', { okText: '삭제', danger: true }).then(function (ok) { if (!ok) return; ... });
+   * ------------------------------------------------------------------ */
+  var askCtx = { resolve: null };
+
+  function confirmEl() { return $('confirmDialog'); }
+
+  function askYesNo(message, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      if (askCtx.resolve) { var prev = askCtx.resolve; askCtx.resolve = null; prev(false); }
+      var d = confirmEl();
+      if (!d) { resolve(false); return; }
+      $('confirmMessage').textContent = String(message == null ? '' : message);
+      var okBtn = $('confirmOk'), cancelBtn = $('confirmCancel');
+      okBtn.textContent = opts.okText || '확인';
+      okBtn.className = 'btn ' + (opts.danger ? 'danger' : 'primary');
+      cancelBtn.textContent = opts.cancelText || '취소';
+      askCtx.resolve = resolve;
+      if (!d.open) { try { d.showModal(); } catch (e) { d.setAttribute('open', ''); } }
+      try { (opts.danger ? cancelBtn : okBtn).focus(); } catch (e) {}
+    });
+  }
+
+  function settleAsk(answer) {
+    var resolve = askCtx.resolve;
+    var d = confirmEl();
+    if (resolve) askCtx.resolve = null;
+    if (d && d.open) { try { d.close(); } catch (e) { d.open = false; } }
+    if (resolve) resolve(!!answer);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 렌더: 헤더 영역 (탭·팀·월)
+   * ------------------------------------------------------------------ */
+  function renderTabs() {
+    var tabs = $('modeTabs').querySelectorAll('button');
+    Array.prototype.forEach.call(tabs, function (b) {
+      var on = b.getAttribute('data-mode') === state.settings.mode;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.classList.toggle('active', on);
+    });
+  }
+  function renderTeamChips() {
+    var wrap = $('teamChips'), mode = state.settings.mode;
+    if (mode === 'desk') { wrap.innerHTML = ''; wrap.hidden = true; return; }
+    wrap.hidden = false;
+    var teams = mode === 'office' ? [1, 2, 3, 4] : [1, 2, 3];
+    var cur = activeTeam();
+    wrap.innerHTML = teams.map(function (t) {
+      return '<button type="button" class="chip' + (t === cur ? ' active' : '') + '" onclick="App.setTeam(' + t + ')" aria-pressed="' + (t === cur) + '">' + t + '팀</button>';
+    }).join('');
+  }
+  function renderMonthLabel() { $('monthLabel').textContent = view.year + '년 ' + view.month + '월'; }
+
+  function renderCounterpart() {
+    var mode = state.settings.mode;
+    var ym = view.year + '-' + pad2(view.month) + '-01';
+    var txt;
+    if (mode === 'office') {
+      txt = ym < '2027-01-05'
+        ? '상황실 기준 · 2027-01-05 전환 전이라 센터와 같은 3조 당비비로 표시합니다'
+        : '상황실 기준 · 4조 주야비휴 · 달력의 작은 글씨는 센터 당직 팀';
+    } else if (mode === 'center') {
+      txt = ym < '2027-01-05'
+        ? '센터 기준 · 3조 당비비 (1팀→2팀→3팀 순환)'
+        : '센터 기준 · 3조 당비비 · 달력의 작은 글씨는 상황실 주간/야간 팀';
+    } else {
+      txt = '내근 기준 · 날짜를 눌러 출근·퇴근 시각을 기록하세요';
+    }
+    $('counterpart').textContent = txt;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 렌더: 달력
+   * ------------------------------------------------------------------ */
+  function renderCalendar() {
+    var res = monthResult();
+    var mode = state.settings.mode;
+    var dates = C.monthDates(view.year, view.month);
+    var evs = C.expandEvents(state.events, dates[0], dates[dates.length - 1]);
+    var evByDate = {};
+    evs.forEach(function (o) { (evByDate[o.date] = evByDate[o.date] || []).push(o); });
+    var today = todayStr();
+    var html = '';
+    var blanks = C.dow(dates[0]);
+    for (var b = 0; b < blanks; b++) html += '<div class="cal-blank" aria-hidden="true"></div>';
+
+    res.days.forEach(function (d) {
+      var cls = ['cal-cell'];
+      if (d.isWeekend) cls.push('is-weekend');
+      if (d.isHoliday) cls.push('is-holiday');
+      if (d.date === today) cls.push('is-today');
+      var inner = '<span class="top"><span class="dnum">' + parseInt(d.date.slice(8), 10) + '</span>' +
+        (d.holidayLabel ? '<span class="hol">' + esc(d.holidayLabel) + '</span>' : '') + '</span>';
+
+      if (mode !== 'desk') {
+        if (d.shift === '주' || d.shift === '야' || d.shift === '당') {
+          inner += '<span class="badge shift-' + d.shift + '">' + C.SHIFT_LABELS[d.shift] + '</span>';
+        }
+        var cp = C.getCounterpart(d.date, mode);
+        if (cp.type === 'center') inner += '<span class="cp">센' + cp.centerTeam + '팀</span>';
+        else if (cp.type === 'office') inner += '<span class="cp">' + esc(cp.text.replace('상황실 ', '').replace(' / ', '·')) + '</span>';
+        var types = [];
+        d.specs.forEach(function (s) { if (types.indexOf(s.type) < 0) types.push(s.type); });
+        if (types.length) inner += '<span class="mini leave">' + esc(types.join('·')) + '</span>';
+        if (d.extraMin > 0) inner += '<span class="mini standby">+' + esc(C.minutesToText(d.extraMin)) + '</span>';
+      } else if (d.desk) {
+        inner += '<span class="mini desk">' + esc(d.desk.in) + '~' + esc(d.desk.out) + '</span>' +
+          '<span class="mini standby">초과 ' + esc(C.minutesToText(d.desk.total)) + '</span>';
+      }
+
+      var list = evByDate[d.date] || [];
+      list.slice(0, 2).forEach(function (o) {
+        inner += '<span class="ev"><i class="dot" style="background:' + (o.color ? esc(o.color) : 'var(--accent)') + '"></i><span class="t">' + esc(o.title) + '</span></span>';
+      });
+      if (list.length > 2) inner += '<span class="more">+' + (list.length - 2) + '개</span>';
+
+      html += '<button type="button" class="' + cls.join(' ') + '" data-date="' + d.date + '" onclick="App.openDay(\'' + d.date + '\')" aria-label="' +
+        esc(d.date + ' ' + (mode === 'desk' ? (d.desk ? '내근 ' + C.minutesToText(d.desk.total) : '내근 기록 없음') : d.label + (d.shift === '주' || d.shift === '야' || d.shift === '당' ? ' 근무' : '')) + ' 상세') + '">' + inner + '</button>';
+    });
+    $('calGrid').innerHTML = html;
+  }
+
+  function renderLegend() {
+    var c = state.settings.colors;
+    var html;
+    if (state.settings.mode === 'desk') {
+      html = '<span class="lg"><i class="sw" style="background:' + esc(c.standby) + '"></i>초과근무 기록</span><span class="lg">· 날짜를 눌러 출근·퇴근을 기록하세요</span>';
+    } else {
+      var items = [['주간', c.day], ['야간', c.night], ['당직', c.duty], ['복무·휴가', c.leave], ['대기·추가', c.standby]];
+      html = items.map(function (it) {
+        return '<span class="lg"><i class="sw" style="background:' + esc(it[1]) + '"></i>' + it[0] + '</span>';
+      }).join('') + '<span class="lg">· 비번·휴무는 달력 칸에 표시하지 않습니다</span>';
+    }
+    $('legend').innerHTML = html;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 렌더: 월간 요약
+   * ------------------------------------------------------------------ */
+  function kvRow(label, value, cls) {
+    return '<dt class="' + (cls || '') + '">' + label + '</dt><dd class="' + (cls || '') + '">' + value + '</dd>';
+  }
+  function kvSep() { return '<div class="sep"></div>'; }
+
+  function renderSummary() {
+    var res = monthResult();
+    var s = state.settings;
+    var el = $('summarySection');
+    var html = '';
+    if (res.mode === 'desk') {
+      var d = res.desk;
+      html += '<div class="sec-title"><h2>' + view.month + '월 예상 지급액</h2><small>' + res.rateYear + '년 · ' + esc(s.rank) + '</small></div>';
+      html += '<div class="hero"><div class="label">내근 초과근무 예상 지급액</div><div class="amount">' + won(d.estimatedPay) + '</div><div class="sub">' + view.year + '년 ' + view.month + '월 · 참고용</div></div>';
+      html += '<dl class="kv">' +
+        kvRow('출근 기록', d.workDays + '일') +
+        kvRow('월 초과근무 합계', C.minutesToText(d.totalOvertimeMin)) +
+        kvRow('지급시간', d.paidHours + '시간', 'strong') +
+        kvRow('시간당 단가 (시간외)', won(d.hourlyRate)) +
+        '</dl>';
+      html += '<p class="disclaimer">지급시간 = 정액 10시간 + MIN(45시간, FLOOR(월 초과근무 분 ÷ 60))<br>초과근무 = MAX(0, MIN(퇴근, 09:00) − 출근) + MAX(0, 퇴근 − MAX(출근, 18:00)) − 공제분<br>실제 급여명세서와는 기관별 지침·반올림·절사 차이로 약간 다를 수 있습니다. 참고용으로만 사용하세요.</p>';
+      el.innerHTML = html;
+      return;
+    }
+
+    html += '<div class="sec-title"><h2>' + view.month + '월 예상 수당</h2><small>' + res.rateYear + '년 · ' + esc(s.rank) + ' · ' + esc(s.mode === 'office' ? '상황실 기준' : '센터 기준') + '</small></div>';
+    html += '<div class="hero"><div class="label">전체 수당 (초과 + 야간 + 휴일)</div><div class="amount">' + won(res.pay.total) + '</div><div class="sub">' + view.year + '년 ' + view.month + '월 · 10원 미만 절사 · 참고용</div></div>';
+    html += '<div class="pay-cards">' +
+      '<div class="pay-card"><div class="label">초과근무수당</div><div class="value">' + won(res.pay.overtime) + '</div><div class="detail">' + res.overtimeHours + '시간 × ' + won(res.rate.overtime) + '</div></div>' +
+      '<div class="pay-card"><div class="label">야간수당</div><div class="value">' + won(res.pay.night) + '</div><div class="detail">' + res.nightHours + '시간 × ' + won(res.rate.night) + '</div></div>' +
+      '<div class="pay-card"><div class="label">휴일수당</div><div class="value">' + won(res.pay.holiday) + '</div><div class="detail">' + res.holidayWorkDays + '일 × ' + won(res.rate.holiday) + '</div></div>' +
+      '</div>';
+
+    html += '<div class="subhead">근무일수 요약</div>' +
+      '<div class="count-grid">' +
+      '<div class="count-box"><div class="n">' + res.basicWorkDays + '일</div><div class="t">기본근무일수</div></div>' +
+      '<div class="count-box day"><div class="n">' + res.dayShiftDays + '일</div><div class="t">주간</div></div>' +
+      '<div class="count-box night"><div class="n">' + res.nightShiftDays + '일</div><div class="t">야간</div></div>' +
+      '<div class="count-box holiday"><div class="n">' + res.holidayWorkDays + '일</div><div class="t">휴일근무</div></div>' +
+      '</div>';
+
+    html += '<div class="subhead">시간 계산 (분)</div><dl class="kv">' +
+      kvRow('기본근무시간', res.baseWorkMin + '분') +
+      kvRow('＋ 공동근무', '+' + res.jointMin + '분') +
+      kvRow('＋ 대기·추가근무', '+' + res.extraMin + '분') +
+      kvRow('− 복무·지각 차감', '−' + res.lostMin + '분', 'minus') +
+      kvSep() +
+      kvRow('총 실근무시간', res.totalWorkedMin + '분', 'strong') +
+      kvRow('총 공제(기준)시간', res.totalDeductMin + '분', 'strong') +
+      kvSep() +
+      kvRow('초과근무 인정', res.overtimeHours + '시간 (' + res.overtimeMin + '분)', 'total') +
+      kvRow('야간 인정', res.nightHours + '시간 (' + res.nightDays + '일 × 8h)') +
+      '</dl>';
+    html += '<p class="rate-line">총 공제 = (기본근무 ' + res.basicWorkDays + '일 + 휴일근무 ' + res.holidayWorkDays + '일 − 연가 등 ' + fmtDays(res.leaveDays) + '일) × 480분 − 지참·외출·조퇴 등 환산분 ' + res.partialCreditMin + '분</p>';
+    html += '<p class="rate-line">단가 · 시간외 ' + won(res.rate.overtime) + '/h · 야간 ' + won(res.rate.night) + '/h · 휴일 ' + won(res.rate.holiday) + '/일 (' + res.rateYear + '년 ' + esc(s.rank) + ')</p>';
+    html += '<p class="disclaimer">휴일근무: 휴일 09:00~18:00을 1분도 빠짐없이 근무해야 1일 인정(480분을 공제시간에 더해 초과근무와 이중 산정 방지). 1분이라도 빠지면 0일, 실제 근무분은 초과근무로 인정.<br>야간수당: 야간·당직 중 22:00~06:00을 1분도 빠짐없이 근무해야 8시간 인정.<br>실제 급여명세서와는 기관별 지침·소수점·절사 차이로 약간 다를 수 있습니다. 참고용으로만 사용하세요.</p>';
+    el.innerHTML = html;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 렌더: 연차 현황
+   * ------------------------------------------------------------------ */
+  function renderLeave() {
+    var el = $('leaveSection');
+    var s = state.settings;
+    if (s.mode === 'desk') { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    var sum = C.annualLeaveSummary(view.year, { mode: s.mode, team: activeTeam(), data: state.data, annualGrant: s.annualGrant });
+    var pct = sum.grant > 0 ? Math.min(100, Math.max(0, sum.used / sum.grant * 100)) : 0;
+    el.innerHTML = '<div class="sec-title"><h2>' + view.year + '년 연차 현황</h2><small>연가만 집계 · 일·반일·시간 반영</small></div>' +
+      '<div class="leave-grid">' +
+      '<div class="leave-box"><div class="n">' + fmtDays(sum.grant) + '일</div><div class="t">부여</div></div>' +
+      '<div class="leave-box"><div class="n">' + fmtDays(sum.used) + '일</div><div class="t">사용</div></div>' +
+      '<div class="leave-box"><div class="n">' + fmtDays(sum.remaining) + '일</div><div class="t">잔여</div></div>' +
+      '</div><div class="progress"><i style="width:' + pct + '%"></i></div>' +
+      '<p class="rate-line">부여일수는 ⚙ 설정에서 바꿀 수 있어요. 전일 연가는 주간·야간 1일(당직 2일), 반일은 0.5일(당직 1일), 시간 단위는 환산시간 ÷ 8시간으로 차감됩니다.</p>';
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 렌더: 이번 달 일정 목록
+   * ------------------------------------------------------------------ */
+  function eventWhen(o) {
+    var wd = WEEKDAYS[C.dow(o.date)];
+    var t = o.allDay ? '종일' : (o.start ? o.start + (o.end ? '~' + o.end : '') : '시간 미지정');
+    return parseInt(o.date.slice(5, 7), 10) + '월 ' + parseInt(o.date.slice(8), 10) + '일 (' + wd + ') ' + t;
+  }
+  function renderEvents() {
+    var el = $('eventsSection');
+    var dates = C.monthDates(view.year, view.month);
+    var list = C.expandEvents(state.events, dates[0], dates[dates.length - 1]);
+    var html = '<div class="sec-title"><h2>이번 달 일정</h2><button type="button" class="btn sm primary" onclick="App.openEventForm(\'\',\'\')">＋ 일정 추가</button></div>';
+    if (!list.length) {
+      html += '<p class="empty">등록된 일정이 없습니다. 날짜를 눌러 그날 일정을 추가할 수도 있어요.</p>';
+    } else {
+      html += '<div class="evt-list">';
+      list.forEach(function (o) {
+        html += '<button type="button" class="evt-item" onclick="App.openEventForm(\'' + esc(o.id) + '\',\'' + o.date + '\')">' +
+          '<i class="dot" style="background:' + (o.color ? esc(o.color) : 'var(--accent)') + '"></i>' +
+          '<span class="body"><span class="title">' + esc(o.title) + '</span>' +
+          '<span class="meta">' + esc(eventWhen(o)) + (o.repeat !== 'none' ? ' · ' + (o.repeat === 'weekly' ? '매주 반복' : '매월 반복') : '') + (o.memo ? ' · ' + esc(o.memo) : '') + '</span></span></button>';
+      });
+      html += '</div>';
+    }
+    el.innerHTML = html;
+  }
+
+  function render() {
+    applyColors();
+    renderTabs(); renderTeamChips(); renderMonthLabel(); renderCounterpart();
+    renderCalendar(); renderSummary(); renderLeave(); renderEvents();
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 날짜 상세 모달
+   * ------------------------------------------------------------------ */
+  function dayTitle(date) {
+    var d = C.computeDay(date, getCtx());
+    var hol = d.holidayLabel;
+    return parseInt(date.slice(5, 7), 10) + '월 ' + parseInt(date.slice(8), 10) + '일 (' + WEEKDAYS[C.dow(date)] + ')' + (hol ? ' · ' + hol : '');
+  }
+
+  function scopeText(e, sp) {
+    if (!sp) return '';
+    if (sp.scope === '전일') return '전일';
+    if (sp.scope === '반일') return '반일(' + sp.half + ')';
+    return (e.start || '') + '~' + (e.end || '');
+  }
+
+  function attendanceListHtml(date, d, daily) {
+    var items = daily.attendance || [];
+    var html = '<div class="sec"><div class="sec-top"><h3>복무사항</h3><button type="button" class="btn sm" onclick="App.showAttendanceForm(\'' + date + '\')">＋ 추가</button></div>';
+    if (!items.length) {
+      html += '<p class="hint">연가·특별휴가·교육·출장·지참·지각·외출·조퇴·반가 등을 기록하면 실근무시간과 공제에 자동 반영됩니다.</p>';
+    } else {
+      items.forEach(function (e) {
+        var sp = C.attendanceSpec(e, d.shift);
+        var meta = sp ? ('실제 ' + sp.actualMin + '분 · 환산 ' + sp.creditMin + '분' +
+          (sp.leaveDays ? ' · 공제 ' + fmtDays(sp.leaveDays) + '일' : '') +
+          (sp.useDays ? ' · 연차 ' + fmtDays(sp.useDays) + '일' : '')) : '근무일에만 적용됩니다';
+        if (e.reason) meta += ' · ' + e.reason;
+        html += '<div class="item-row"><div class="main"><div class="t1"><span class="tag leave">' + esc(e.type) + '</span>' + esc(scopeText(e, sp)) + '</div>' +
+          '<div class="t2">' + esc(meta) + '</div></div>' +
+          '<div class="acts"><button type="button" class="btn sm" onclick="App.showAttendanceForm(\'' + date + '\',\'' + esc(e.id) + '\')">수정</button>' +
+          '<button type="button" class="btn sm danger" onclick="App.deleteAttendance(\'' + date + '\',\'' + esc(e.id) + '\')">삭제</button></div></div>';
+      });
+    }
+    return html + '</div>';
+  }
+
+  function jointSecHtml(date, d) {
+    var daily = state.data[date] || {};
+    var override = daily.jointOverride || 'auto';
+    var autoTxt = d.jointAuto > 0 ? '+' + d.jointAuto + '분 인정' : '0분 (미인정)';
+    var reason = d.jointReasons && d.jointReasons.length ? d.jointReasons.join(' / ') : '';
+    var seg = ['auto', 'yes', 'no'].map(function (v) {
+      var lbl = v === 'auto' ? '자동' : (v === 'yes' ? '인정' : '미인정');
+      return '<button type="button" class="' + (override === v ? 'on' : '') + '" onclick="App.setJointOverride(\'' + date + '\',\'' + v + '\')">' + lbl + '</button>';
+    }).join('');
+    return '<div class="sec"><div class="sec-top"><h3>공동근무 (인수인계 ' + state.settings.jointMinutes + '분)</h3></div>' +
+      '<p class="hint">자동 판정: <b>' + autoTxt + '</b>' + (reason ? ' — ' + esc(reason) : '') + '</p>' +
+      '<div class="seg" role="group" aria-label="공동근무 인정 여부">' + seg + '</div>' +
+      '<p class="hint">정시 출근(주간·당직 08:30 / 야간 17:30)일 때만 인정. 지참·지각·반가(오전)·휴가·교육·출장, 전날 야간·당직 연속근무, 조기출근이 인수인계 시간대와 겹치면 자동 0분.</p></div>';
+  }
+
+  function extraListHtml(date, d, daily) {
+    var items = daily.extra || [];
+    var off = !(d.shift === '주' || d.shift === '야' || d.shift === '당');
+    var title = off ? '비번일 시간외근무' : '대기·추가근무';
+    var html = '<div class="sec"><div class="sec-top"><h3>' + title + '</h3><button type="button" class="btn sm" onclick="App.showExtraForm(\'' + date + '\')">＋ 추가</button></div>';
+    if (!items.length) {
+      html += '<p class="hint">' + (off ? '비번·휴무일에 들어간 시간외근무를 기록합니다.' : '조기출근·대기근무 등 편성 외 근무를 시간대나 분으로 기록합니다.') + '</p>';
+    } else {
+      items.forEach(function (x) {
+        var sp = C.extraSpec(x);
+        var range = (x.start && x.end) ? (x.start + '~' + x.end) : '분 직접입력';
+        html += '<div class="item-row"><div class="main"><div class="t1"><span class="tag standby">' + esc(title) + '</span>' + esc(range) + '</div>' +
+          '<div class="t2">' + (sp ? sp.minutes + '분' : '0분') + (x.memo ? ' · ' + esc(x.memo) : '') + '</div></div>' +
+          '<div class="acts"><button type="button" class="btn sm" onclick="App.showExtraForm(\'' + date + '\',\'' + esc(x.id) + '\')">수정</button>' +
+          '<button type="button" class="btn sm danger" onclick="App.deleteExtra(\'' + date + '\',\'' + esc(x.id) + '\')">삭제</button></div></div>';
+      });
+    }
+    return html + '</div>';
+  }
+
+  function eventsSecHtml(date) {
+    var list = C.expandEvents(state.events, date, date);
+    var shift = getShiftForDate(date);
+    var html = '<div class="sec"><div class="sec-top"><h3>일정</h3><button type="button" class="btn sm" onclick="App.openEventForm(\'\',\'' + date + '\')">＋ 추가</button></div>';
+    if (!list.length) html += '<p class="hint">그날의 일정이 없습니다.</p>';
+    list.forEach(function (o) {
+      var overlap = shift ? C.eventOverlapsShift(o, shift) : false;
+      var time = o.allDay ? '종일' : (o.start ? o.start + (o.end ? '~' + o.end : '') : '');
+      html += '<div class="item-row"><div class="main"><div class="t1"><i class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:' + (o.color ? esc(o.color) : 'var(--accent)') + '"></i>' + esc(o.title) +
+        (overlap ? ' <span class="tag night">근무 겹침</span>' : '') +
+        (o.repeat !== 'none' ? ' <span class="tag muted">' + (o.repeat === 'weekly' ? '매주' : '매월') + '</span>' : '') + '</div>' +
+        '<div class="t2">' + esc(time) + (o.memo ? ' · ' + esc(o.memo) : '') + '</div></div>' +
+        '<div class="acts"><button type="button" class="btn sm" onclick="App.openEventForm(\'' + esc(o.id) + '\',\'' + o.date + '\')">수정</button></div></div>';
+    });
+    return html + '</div>';
+  }
+
+  function dayCalcHtml(d) {
+    var pills = '';
+    if (d.shift === '주' || d.shift === '당') {
+      pills += '<span class="pill ' + (d.holidayWork ? 'on' : 'off') + '">' + (d.isHoliday ? '휴일근무 ' + (d.holidayWork ? '인정 1일' : '미인정') : '휴일 아님') + '</span>';
+    }
+    if (d.shift === '야' || d.shift === '당') {
+      pills += '<span class="pill ' + (d.nightHours ? 'night-on' : 'off') + '">야간 ' + (d.nightHours ? '인정 8시간' : '미인정') + '</span>';
+    }
+    return '<div class="sec"><h3>오늘 계산</h3><div class="calc-lines">' +
+      '<div class="cl"><span>기본근무</span><span>' + d.baseMin + '분</span></div>' +
+      '<div class="cl"><span>− 복무·지각 차감</span><span>' + d.lostMin + '분</span></div>' +
+      '<div class="cl"><span>＋ 공동근무</span><span>' + d.jointMin + '분</span></div>' +
+      '<div class="cl"><span>＋ 대기·추가근무</span><span>' + d.extraMin + '분</span></div>' +
+      '<div class="cl total"><span>총 실근무</span><span>' + C.minutesToText(d.workedMin) + '</span></div></div>' +
+      (pills ? '<div class="pills">' + pills + '</div>' : '') + '</div>';
+  }
+
+  function renderDayModal(date) {
+    modalCtx.day = date;
+    var ctx = getCtx();
+    var d = C.computeDay(date, ctx);
+    var daily = state.data[date] || {};
+    var mode = state.settings.mode;
+    var body = '<div class="day-head">';
+
+    if (mode === 'desk') {
+      body += '<span class="badge big shift-내근" style="background:var(--c-standby)">내근</span>';
+    } else if (d.shift === '주' || d.shift === '야' || d.shift === '당') {
+      body += '<span class="badge big shift-' + d.shift + '">' + d.label + '</span><span class="time">' + C.shiftTimeText(d.shift) + ' · 기본 ' + (d.baseMin / 60) + '시간</span>';
+      var cp = C.getCounterpart(date, mode);
+      if (cp.text) body += '<span class="cp-line">' + esc(cp.text) + '</span>';
+    } else {
+      body += '<span class="badge big shift-' + d.shift + '">' + d.label + '</span>';
+      var cp2 = C.getCounterpart(date, mode);
+      if (cp2.text) body += '<span class="cp-line">' + esc(cp2.text) + '</span>';
+    }
+    if (d.holidayLabel && !(mode === 'desk')) body += '<span class="cp-line">공휴일 · ' + esc(d.holidayLabel) + '</span>';
+    body += '</div>';
+
+    if (mode === 'desk') {
+      var dk = daily.desk || {};
+      body += '<form class="stack" onsubmit="App.saveDesk(event,\'' + date + '\')">' +
+        '<div class="row2"><div class="field"><label for="dkIn">출근</label><input id="dkIn" name="in" type="time" required value="' + esc(dk.in || '09:00') + '"></div>' +
+        '<div class="field"><label for="dkOut">퇴근</label><input id="dkOut" name="out" type="time" required value="' + esc(dk.out || '18:00') + '"></div></div>' +
+        '<div class="field"><label for="dkDeduct">초과근무 공제(분)</label><input id="dkDeduct" name="deductMin" type="number" min="0" max="1440" step="10" value="' + (dk.deductMin || 0) + '"></div>' +
+        '<div class="field"><label for="dkMemo">메모</label><input id="dkMemo" name="memo" type="text" maxlength="80" value="' + esc(dk.memo || '') + '" placeholder="근무 내용 메모"></div>' +
+        '<p class="hint">초과근무 = MAX(0, MIN(퇴근, 09:00) − 출근) + MAX(0, 퇴근 − MAX(출근, 18:00)) − 공제분</p>' +
+        '<div class="row-actions"><button type="submit" class="btn primary">저장</button>' +
+        (daily.desk ? '<button type="button" class="btn danger" onclick="App.deleteDesk(\'' + date + '\')">기록 삭제</button>' : '') + '</div></form>';
+      if (d.desk) {
+        body += '<div class="sec"><h3>계산 결과</h3><div class="calc-lines">' +
+          '<div class="cl"><span>조기출근 (' + esc(d.desk.in) + ' → 09:00)</span><span>' + d.desk.early + '분</span></div>' +
+          '<div class="cl"><span>잔업 (18:00 → ' + esc(d.desk.out) + ')</span><span>' + d.desk.late + '분</span></div>' +
+          '<div class="cl"><span>공제</span><span>−' + d.desk.deductMin + '분</span></div>' +
+          '<div class="cl total"><span>초과근무</span><span>' + C.minutesToText(d.desk.total) + '</span></div></div></div>';
+      }
+      body += eventsSecHtml(date);
+      $('modalBody').innerHTML = body;
+      return;
+    }
+
+    var working = (d.shift === '주' || d.shift === '야' || d.shift === '당');
+    if (working) {
+      body += attendanceListHtml(date, d, daily);
+      body += jointSecHtml(date, d);
+      body += extraListHtml(date, d, daily);
+      body += eventsSecHtml(date);
+      body += dayCalcHtml(d);
+    } else {
+      body += '<div class="sec"><p class="hint">근무일이 아닙니다' + (d.shift === '미' ? ' (2027-01-05 전 4팀은 편성 전)' : '') + '. 비번일 시간외근무만 기록할 수 있어요.</p></div>';
+      body += extraListHtml(date, d, daily);
+      body += eventsSecHtml(date);
+      if (d.extraMin > 0) body += '<div class="sec"><h3>오늘 계산</h3><div class="calc-lines"><div class="cl total"><span>비번일 시간외근무</span><span>' + C.minutesToText(d.extraMin) + '</span></div></div></div>';
+    }
+    body += '<form class="stack" onsubmit="App.saveMemo(event,\'' + date + '\')"><div class="field"><label for="dayMemo">메모</label>' +
+      '<textarea id="dayMemo" name="memo" maxlength="300" placeholder="그날의 메모 (선택)">' + esc(daily.memo || '') + '</textarea></div>' +
+      '<button type="submit" class="btn sm">메모 저장</button></form>';
+
+    $('modalBody').innerHTML = body;
+  }
+
+  function showDayView(date) {
+    renderDayModal(date);
+    $('modalTitle').textContent = dayTitle(date);
+    openModal($('modalTitle').textContent);
+  }
+
+  function openDay(date) {
+    modalCtx.eventFromDay = null;
+    showDayView(date);
+    openModal(dayTitle(date));
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 복무 추가/수정 폼
+   * ------------------------------------------------------------------ */
+  function attendanceHint(type, scopeVal) {
+    var parts = [];
+    if (scopeVal === '전일') parts.push('전일: 당직 2일 / 주간·야간 1일 공제 · 환산시간은 당직 최대 960분, 주·야 최대 480분');
+    else if (scopeVal.indexOf('반일') === 0) parts.push('반일: 당직 1일 / 주간·야간 0.5일 공제 · 환산 최대 480분');
+    else parts.push('시간 단위: 입력한 시작~종료 시각 중 근무 구간만 차감(야간·당직의 09:00 이전 시각은 익일) · 환산 최대 480분');
+    if (type === '지참' || type === '지각') parts.push('빠진 시간대를 입력하세요(예: 09:00~09:30). 공동근무는 인정되지 않아요.');
+    if (type === '반가(오전)') parts.push('오전 절반(주간 09:00~13:30 / 야간 18:00~01:30 / 당직 09:00~21:00)을 차감하고 공동근무는 0분입니다.');
+    if (type === '연가') parts.push('연차 사용일수에 자동 반영됩니다.');
+    return parts.join(' · ');
+  }
+
+  function showAttendanceForm(date, id) {
+    var shift = getShiftForDate(date);
+    if (!shift || !C.SHIFT_MIN[shift]) { toast('근무일(주간·야간·당직)에만 복무를 기록할 수 있습니다'); return; }
+    modalCtx.day = date;
+    var daily = state.data[date] || {};
+    var entry = null;
+    (daily.attendance || []).forEach(function (e) { if (e.id === id) entry = e; });
+    var type = entry ? entry.type : '연가';
+    var scopeVal = '전일';
+    if (entry) {
+      if (entry.type === '반가(오전)') scopeVal = '반일|오전';
+      else if (entry.type === '반가(오후)') scopeVal = '반일|오후';
+      else if (entry.scope === '반일') scopeVal = '반일|' + (entry.half || '오전');
+      else if (entry.scope === '시간') scopeVal = '시간';
+    }
+    var typeOpts = C.ATTENDANCE_TYPES.map(function (t) {
+      return '<option' + (t === type ? ' selected' : '') + '>' + esc(t) + '</option>';
+    }).join('');
+    var scopeOpts = ['전일', '반일|오전', '반일|오후', '시간'].map(function (v) {
+      return '<option value="' + v + '"' + (v === scopeVal ? ' selected' : '') + '>' + SCOPE_LABELS[v] + '</option>';
+    }).join('');
+    var shiftStart = (shift === '야') ? '18:00' : '09:00';
+    var defStart = entry && entry.start ? entry.start : shiftStart;
+    var defEnd = entry && entry.end ? entry.end : C.minToHHMM((C.toMin(shiftStart) + 60) % 1440);
+    var body = '<form class="stack" onsubmit="App.saveAttendance(event,\'' + date + '\',' + (entry ? '\'' + esc(entry.id) + '\'' : 'null') + ')">' +
+      '<div class="row2"><div class="field"><label for="attType">구분</label><select id="attType" onchange="App.syncAttendanceForm()">' + typeOpts + '</select></div>' +
+      '<div class="field"><label for="attScope">근무 구분</label><select id="attScope" onchange="App.syncAttendanceForm()">' + scopeOpts + '</select></div></div>' +
+      '<div class="row2"><div class="field"><label for="attStart">시작 시각</label><input id="attStart" type="time" value="' + esc(defStart) + '"></div>' +
+      '<div class="field"><label for="attEnd">종료 시각</label><input id="attEnd" type="time" value="' + esc(defEnd) + '"></div></div>' +
+      '<div class="field"><label for="attReason">사유 메모</label><input id="attReason" type="text" maxlength="80" value="' + esc(entry ? entry.reason || '' : '') + '" placeholder="예: 병원 방문"></div>' +
+      '<p class="hint" id="attHint"></p>' +
+      '<div class="row-actions"><button type="submit" class="btn primary">저장</button><button type="button" class="btn" onclick="App.backToDay()">취소</button>' +
+      (entry ? '<button type="button" class="btn danger" onclick="App.deleteAttendance(\'' + date + '\',\'' + esc(entry.id) + '\')">삭제</button>' : '') + '</div></form>';
+    $('modalBody').innerHTML = body;
+    $('modalTitle').textContent = (entry ? '복무 수정' : '복무 추가') + ' · ' + parseInt(date.slice(5, 7), 10) + '/' + parseInt(date.slice(8), 10);
+    openModal($('modalTitle').textContent);
+    syncAttendanceForm();
+  }
+
+  function syncAttendanceForm() {
+    var typeSel = $('attType'), scopeSel = $('attScope');
+    if (!typeSel || !scopeSel) return;
+    var type = typeSel.value;
+    var opts = Array.prototype.slice.call(scopeSel.options);
+    opts.forEach(function (o) { o.disabled = false; });
+    if (type === '반가(오전)') {
+      opts.forEach(function (o) { o.disabled = o.value !== '반일|오전'; });
+      scopeSel.value = '반일|오전';
+    } else if (type === '반가(오후)') {
+      opts.forEach(function (o) { o.disabled = o.value !== '반일|오후'; });
+      scopeSel.value = '반일|오후';
+    } else if (C.TIME_ONLY_TYPES.indexOf(type) >= 0) {
+      opts.forEach(function (o) { o.disabled = o.value !== '시간'; });
+      scopeSel.value = '시간';
+    } else if (scopeSel.options[scopeSel.selectedIndex] && scopeSel.options[scopeSel.selectedIndex].disabled) {
+      scopeSel.value = '전일';
+    }
+    var isTime = scopeSel.value === '시간';
+    var st = $('attStart'), en = $('attEnd');
+    if (st) st.disabled = !isTime;
+    if (en) en.disabled = !isTime;
+    if (isTime && st && !st.value) {
+      var shift = getShiftForDate(modalCtx.day);
+      var ss = shift === '야' ? '18:00' : '09:00';
+      st.value = ss;
+      if (en) en.value = C.minToHHMM((C.toMin(ss) + 60) % 1440);
+    }
+    if ($('attHint')) $('attHint').textContent = attendanceHint(type, scopeSel.value);
+  }
+
+  function saveAttendance(evt, date, id) {
+    evt.preventDefault();
+    var type = $('attType').value;
+    var scopeVal = $('attScope').value;
+    var parts = scopeVal.split('|');
+    var scope = parts[0];
+    var half = parts[1] || '오전';
+    var start = $('attStart').value, end = $('attEnd').value;
+    var reason = $('attReason').value.trim();
+    var shift = getShiftForDate(date);
+    if (!shift || !C.SHIFT_MIN[shift]) { toast('근무일에만 기록할 수 있습니다'); return; }
+    var entry = { id: id || uid(), type: type, scope: scope, half: scope === '반일' ? half : null, start: scope === '시간' ? start : '', end: scope === '시간' ? end : '', reason: reason };
+    if (scope === '시간') {
+      var sp = C.attendanceSpec(entry, shift);
+      if (!sp) { toast('근무 구간(' + C.shiftTimeText(shift) + ') 안에 들어오도록 시작·종료 시각을 확인하세요'); return; }
+    }
+    var daily = ensureDaily(date);
+    daily.attendance = daily.attendance || [];
+    if (id) {
+      var found = false;
+      daily.attendance = daily.attendance.map(function (e) { if (e.id === id) { found = true; return entry; } return e; });
+      if (!found) daily.attendance.push(entry);
+    } else daily.attendance.push(entry);
+    save();
+    toast('복무사항을 저장했습니다');
+    render();
+    showDayView(date);
+  }
+
+  function deleteAttendance(date, id) {
+    askYesNo('이 복무 기록을 삭제할까요?', { okText: '삭제', danger: true }).then(function (ok) {
+      if (!ok) return;
+      var daily = state.data[date]; if (!daily || !daily.attendance) return;
+      daily.attendance = daily.attendance.filter(function (e) { return e.id !== id; });
+      cleanupDaily(date); save(); render();
+      if (modalEl().open && modalCtx.day === date) showDayView(date); else closeModal();
+      toast('삭제했습니다');
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 대기·추가근무 폼
+   * ------------------------------------------------------------------ */
+  function showExtraForm(date, id) {
+    modalCtx.day = date;
+    var daily = state.data[date] || {};
+    var entry = null;
+    (daily.extra || []).forEach(function (x) { if (x.id === id) entry = x; });
+    var mode = entry ? (entry.mode === 'minutes' || (!entry.start || !entry.end) ? 'minutes' : 'time') : 'time';
+    var body = '<form class="stack" onsubmit="App.saveExtra(event,\'' + date + '\',' + (entry ? '\'' + esc(entry.id) + '\'' : 'null') + ')">' +
+      '<div class="field"><span class="lbl">입력 방식</span><div class="seg" role="group" aria-label="입력 방식">' +
+      '<button type="button" id="exModeTime" class="' + (mode === 'time' ? 'on' : '') + '" onclick="App.setExtraMode(\'time\')">시간대(시작~종료)</button>' +
+      '<button type="button" id="exModeMin" class="' + (mode === 'minutes' ? 'on' : '') + '" onclick="App.setExtraMode(\'minutes\')">분 직접 입력</button>' +
+      '</div><input type="hidden" id="exMode" value="' + mode + '"></div>' +
+      '<div class="row2" id="exRange" ' + (mode === 'minutes' ? 'hidden' : '') + '>' +
+      '<div class="field"><label for="exStart">시작 시각</label><input id="exStart" type="time" value="' + esc(entry && entry.start ? entry.start : '') + '"></div>' +
+      '<div class="field"><label for="exEnd">종료 시각</label><input id="exEnd" type="time" value="' + esc(entry && entry.end ? entry.end : '') + '"></div></div>' +
+      '<div class="field" id="exMinField" ' + (mode === 'time' ? 'hidden' : '') + '><label for="exMinutes">시간(분)</label><input id="exMinutes" type="number" min="0" max="1440" step="10" value="' + (entry && entry.minutes ? entry.minutes : '') + '"></div>' +
+      '<div class="field"><label for="exMemo">메모</label><input id="exMemo" type="text" maxlength="80" value="' + esc(entry ? entry.memo || '' : '') + '" placeholder="예: 훈련, 조기출근, 재난망 대응"></div>' +
+      '<p class="hint">조기출근은 시작~종료 시간을 입력하세요(예: 주간 07:00~09:00 → 120분 추가, 인수인계 08:30~09:00과 겹치면 공동근무는 0분). 밤을 넘기는 시간대(예: 22:00~01:00)도 그대로 입력할 수 있습니다. 편성 근무 시간(주간 09:00~18:00 · 야간 18:00~09:00 · 당직 09:00~09:00)과 겹치는 시간대는 입력할 수 없습니다.</p>' +
+      '<div class="row-actions"><button type="submit" class="btn primary">저장</button><button type="button" class="btn" onclick="App.backToDay()">취소</button>' +
+      (entry ? '<button type="button" class="btn danger" onclick="App.deleteExtra(\'' + date + '\',\'' + esc(entry.id) + '\')">삭제</button>' : '') + '</div></form>';
+    $('modalBody').innerHTML = body;
+    $('modalTitle').textContent = (entry ? '추가근무 수정' : '추가근무 추가') + ' · ' + parseInt(date.slice(5, 7), 10) + '/' + parseInt(date.slice(8), 10);
+    openModal($('modalTitle').textContent);
+  }
+
+  function setExtraMode(mode) {
+    $('exMode').value = mode;
+    $('exModeTime').classList.toggle('on', mode === 'time');
+    $('exModeMin').classList.toggle('on', mode === 'minutes');
+    $('exRange').hidden = mode !== 'time';
+    $('exMinField').hidden = mode !== 'minutes';
+  }
+
+  function saveExtra(evt, date, id) {
+    evt.preventDefault();
+    var mode = $('exMode').value;
+    var start = $('exStart').value, end = $('exEnd').value;
+    var minutes = parseInt($('exMinutes').value, 10) || 0;
+    var memo = $('exMemo').value.trim();
+    var entry = { id: id || uid(), mode: mode, start: '', end: '', minutes: 0, memo: memo };
+    if (mode === 'time') {
+      if (!start || !end) { toast('시작·종료 시각을 모두 입력하세요'); return; }
+      entry.start = start; entry.end = end;
+      var sp = C.extraSpec(entry);
+      if (!sp || sp.minutes <= 0 || sp.minutes >= 1440) { toast('시간대를 확인하세요(같은 시각이거나 24시간 이상은 안 됩니다)'); return; }
+      var shift = getShiftForDate(date);
+      if (shift && C.SHIFT_MIN[shift]) {
+        var win = C.SHIFT_WINDOW[shift];
+        if (sp.a < win[1] && sp.b > win[0]) { toast('편성 근무 시간(' + C.shiftTimeText(shift) + ')과 겹치지 않게 입력하세요'); return; }
+      }
+    } else {
+      if (minutes <= 0) { toast('0분보다 큰 시간을 입력하세요'); return; }
+      entry.minutes = Math.min(minutes, 1440);
+    }
+    var daily = ensureDaily(date);
+    daily.extra = daily.extra || [];
+    if (id) {
+      var found = false;
+      daily.extra = daily.extra.map(function (x) { if (x.id === id) { found = true; return entry; } return x; });
+      if (!found) daily.extra.push(entry);
+    } else daily.extra.push(entry);
+    save();
+    toast('추가근무를 저장했습니다');
+    render();
+    showDayView(date);
+  }
+
+  function deleteExtra(date, id) {
+    askYesNo('이 추가근무 기록을 삭제할까요?', { okText: '삭제', danger: true }).then(function (ok) {
+      if (!ok) return;
+      var daily = state.data[date]; if (!daily || !daily.extra) return;
+      daily.extra = daily.extra.filter(function (x) { return x.id !== id; });
+      cleanupDaily(date); save(); render();
+      if (modalEl().open && modalCtx.day === date) showDayView(date); else closeModal();
+      toast('삭제했습니다');
+    });
+  }
+
+  function setJointOverride(date, val) {
+    var daily = ensureDaily(date);
+    if (val === 'auto') delete daily.jointOverride; else daily.jointOverride = val;
+    cleanupDaily(date); save(); render();
+    showDayView(date);
+  }
+
+  function saveMemo(evt, date) {
+    evt.preventDefault();
+    var memo = $('dayMemo').value.trim();
+    var daily = ensureDaily(date);
+    if (memo) daily.memo = memo; else delete daily.memo;
+    cleanupDaily(date); save();
+    toast('메모를 저장했습니다');
+    showDayView(date);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 내근 모드
+   * ------------------------------------------------------------------ */
+  function saveDesk(evt, date) {
+    evt.preventDefault();
+    var inT = $('dkIn').value, outT = $('dkOut').value;
+    var deduct = Math.max(0, parseInt($('dkDeduct').value, 10) || 0);
+    var memo = $('dkMemo').value.trim();
+    var o = C.deskOvertime({ in: inT, out: outT, deductMin: deduct });
+    if (!o.valid) { toast('출근·퇴근 시각을 확인하세요 (퇴근이 출근보다 늦어야 합니다)'); return; }
+    var daily = ensureDaily(date);
+    daily.desk = { in: inT, out: outT, deductMin: deduct, memo: memo };
+    save();
+    toast('내근 기록을 저장했습니다');
+    render();
+    showDayView(date);
+  }
+  function deleteDesk(date) {
+    askYesNo('이 날의 출퇴근 기록을 삭제할까요?', { okText: '삭제', danger: true }).then(function (ok) {
+      if (!ok) return;
+      var daily = state.data[date]; if (!daily) return;
+      delete daily.desk;
+      cleanupDaily(date); save(); render();
+      showDayView(date);
+      toast('삭제했습니다');
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 일정 폼 (추가/수정/삭제) — 반복(매주·매월) 포함
+   * ------------------------------------------------------------------ */
+  var eventColorDraft = '';
+
+  function openEventForm(id, occDate) {
+    var ev = null;
+    if (id) {
+      state.events.forEach(function (x) { if (x.id === id) ev = x; });
+    }
+    modalCtx.eventFromDay = null;
+    if (modalCtx.day && occDate === modalCtx.day && modalEl().open && modalCtx.day) modalCtx.eventFromDay = modalCtx.day;
+    var date = ev ? ev.date : (occDate || (view.year + '-' + pad2(view.month) + '-01'));
+    var color = ev ? (ev.color || PRESET_EVENT_COLORS[0]) : PRESET_EVENT_COLORS[0];
+    eventColorDraft = color;
+    var repeat = ev ? (ev.repeat || 'none') : 'none';
+    var allDay = ev ? !!ev.allDay : false;
+
+    var swatches = PRESET_EVENT_COLORS.map(function (c) {
+      return '<button type="button" class="swatch' + (c === color ? ' on' : '') + '" style="background:' + c + '" data-color="' + c + '" onclick="App.pickEventColor(\'' + c + '\')" aria-label="색상 ' + c + '"></button>';
+    }).join('');
+
+    var body = '<form class="stack" onsubmit="App.saveEvent(event,' + (ev ? '\'' + esc(ev.id) + '\'' : 'null') + ')">' +
+      (ev && ev.repeat !== 'none' ? '<p class="hint">반복 일정입니다(' + (ev.repeat === 'weekly' ? '매주' : '매월') + ', 시작 ' + ev.date + '). 수정하거나 삭제하면 반복 전체에 적용됩니다.</p>' : '') +
+      '<div class="field"><label for="evTitle">제목</label><input id="evTitle" type="text" required maxlength="60" value="' + esc(ev ? ev.title : '') + '" placeholder="예: 교육, 병원, 모임"></div>' +
+      '<div class="field"><label for="evDate">날짜</label><input id="evDate" type="date" required value="' + esc(date) + '"></div>' +
+      '<label class="check"><input id="evAllDay" type="checkbox" ' + (allDay ? 'checked' : '') + ' onchange="App.syncEventForm()"> 종일 일정</label>' +
+      '<div class="row2"><div class="field"><label for="evStart">시작 시각</label><input id="evStart" type="time" value="' + esc(ev && ev.start ? ev.start : '09:00') + '"></div>' +
+      '<div class="field"><label for="evEnd">종료 시각</label><input id="evEnd" type="time" value="' + esc(ev && ev.end ? ev.end : '10:00') + '"></div></div>' +
+      '<div class="field"><span class="lbl">색상</span><div class="swatches">' + swatches +
+      '<input type="color" id="evColorCustom" value="' + esc(color) + '" oninput="App.pickEventColor(this.value)" aria-label="직접 색상 선택" style="width:38px;height:30px;border:1px solid var(--border);border-radius:8px;padding:2px;background:var(--surface)">' +
+      '<input type="hidden" id="evColor" value="' + esc(color) + '"></div></div>' +
+      '<div class="field"><label for="evMemo">메모</label><textarea id="evMemo" maxlength="300" placeholder="간단한 메모 (선택)">' + esc(ev ? ev.memo || '' : '') + '</textarea></div>' +
+      '<div class="row2"><div class="field"><label for="evRepeat">반복</label><select id="evRepeat" onchange="App.syncEventForm()">' +
+      '<option value="none"' + (repeat === 'none' ? ' selected' : '') + '>없음</option><option value="weekly"' + (repeat === 'weekly' ? ' selected' : '') + '>매주</option><option value="monthly"' + (repeat === 'monthly' ? ' selected' : '') + '>매월</option></select></div>' +
+      '<div class="field" id="evUntilField"><label for="evUntil">반복 종료일 (선택)</label><input id="evUntil" type="date" value="' + esc(ev && ev.repeatUntil ? ev.repeatUntil : '') + '"></div></div>' +
+      '<p class="hint">근무 시간과 겹치는 일정은 달력 상세에 “근무 겹침” 표시가 붙습니다.</p>' +
+      '<div class="row-actions"><button type="submit" class="btn primary">저장</button><button type="button" class="btn" onclick="' + (modalCtx.eventFromDay ? 'App.backToDay()' : 'App.closeModal()') + '">취소</button>' +
+      (ev ? '<button type="button" class="btn danger" onclick="App.deleteEvent(\'' + esc(ev.id) + '\')">삭제</button>' : '') + '</div></form>';
+
+    $('modalBody').innerHTML = body;
+    $('modalTitle').textContent = ev ? '일정 수정' : '일정 추가';
+    openModal($('modalTitle').textContent);
+    syncEventForm();
+  }
+
+  function pickEventColor(c) {
+    eventColorDraft = c;
+    $('evColor').value = c;
+    $('evColorCustom').value = /^#[0-9a-fA-F]{6}$/.test(c) ? c : eventColorDraft;
+    Array.prototype.forEach.call($('modalBody').querySelectorAll('.swatch'), function (el) {
+      el.classList.toggle('on', el.getAttribute('data-color') === c);
+    });
+  }
+
+  function syncEventForm() {
+    if (!$('evAllDay')) return;
+    var allDay = $('evAllDay').checked;
+    $('evStart').disabled = allDay;
+    $('evEnd').disabled = allDay;
+    var rep = $('evRepeat').value;
+    $('evUntilField').hidden = rep === 'none';
+    if (rep !== 'none' && !$('evUntil').min) $('evUntil').min = $('evDate').value;
+  }
+
+  function saveEvent(evt, id) {
+    evt.preventDefault();
+    var title = $('evTitle').value.trim();
+    var date = $('evDate').value;
+    var allDay = $('evAllDay').checked;
+    var start = allDay ? '' : $('evStart').value;
+    var end = allDay ? '' : $('evEnd').value;
+    var color = $('evColor').value || eventColorDraft;
+    var memo = $('evMemo').value.trim();
+    var repeat = $('evRepeat').value;
+    var until = repeat === 'none' ? '' : $('evUntil').value;
+    if (!title) { toast('제목을 입력하세요'); return; }
+    if (!C.isValidDate(date)) { toast('날짜를 확인하세요'); return; }
+    if (!allDay && start && end && start === end) { toast('시작·종료 시각이 같습니다'); return; }
+    if (until && until < date) { toast('반복 종료일이 시작일보다 빠릅니다'); return; }
+    var evObj = { id: id || uid(), date: date, title: title, allDay: allDay, start: start, end: end, memo: memo, color: color, repeat: repeat, repeatUntil: until };
+    if (id) {
+      var found = false;
+      state.events = state.events.map(function (x) { if (x.id === id) { found = true; return evObj; } return x; });
+      if (!found) state.events.push(evObj);
+    } else state.events.push(evObj);
+    save();
+    toast(id ? '일정을 수정했습니다' : '일정을 추가했습니다');
+    render();
+    var backDate = modalCtx.eventFromDay;
+    if (backDate) { modalCtx.eventFromDay = null; showDayView(backDate); } else closeModal();
+  }
+
+  function deleteEvent(id) {
+    askYesNo('이 일정을 삭제할까요? 반복 일정이면 반복 전체가 삭제됩니다.', { okText: '삭제', danger: true }).then(function (ok) {
+      if (!ok) return;
+      state.events = state.events.filter(function (x) { return x.id !== id; });
+      save(); render();
+      toast('일정을 삭제했습니다');
+      var backDate = modalCtx.eventFromDay;
+      if (backDate) { modalCtx.eventFromDay = null; showDayView(backDate); } else closeModal();
+    });
+  }
+
+  function backToDay() {
+    if (modalCtx.day) showDayView(modalCtx.day);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 설정 모달
+   * ------------------------------------------------------------------ */
+  function renderSettings() {
+    var s = state.settings;
+    var years = Object.keys(s.rates).map(Number).filter(function (y) { return !isNaN(y); }).sort(function (a, b) { return a - b; });
+    var ry = C.rateYearFor(s.rates, s.rateYear);
+    var table = s.rates[ry] || {};
+    var html = '';
+
+    // 1) 계급·단가표
+    html += '<form class="settings-block" onsubmit="App.savePaySettings(event)">' +
+      '<h3>계급 · 수당 단가표</h3>' +
+      '<div class="row2"><div class="field"><label for="setRank">계급</label><select id="setRank">' +
+      C.RANKS.map(function (r) { return '<option' + (r === s.rank ? ' selected' : '') + '>' + r + '</option>'; }).join('') +
+      '</select></div><div class="field"><label for="setRateYear">적용 연도</label><select id="setRateYear" onchange="App.changeRateYearView(this.value)">' +
+      years.map(function (y) { return '<option value="' + y + '"' + (y === ry ? ' selected' : '') + '>' + y + '년' + (y === 2027 ? ' (잠정)' : '') + '</option>'; }).join('') +
+      '</select></div></div>' +
+      '<table class="rate-table"><thead><tr><th>계급</th><th>시간외(원/h)</th><th>야간(원/h)</th><th>휴일(원/일)</th></tr></thead><tbody>' +
+      C.RANKS.map(function (r) {
+        var row = table[r] || { overtime: 0, night: 0, holiday: 0 };
+        return '<tr class="' + (r === s.rank ? 'current' : '') + '"><td>' + r + '</td>' +
+          '<td><input type="number" min="0" step="1" data-rate="' + r + '" data-key="overtime" value="' + row.overtime + '" aria-label="' + r + ' 시간외 단가"></td>' +
+          '<td><input type="number" min="0" step="1" data-rate="' + r + '" data-key="night" value="' + row.night + '" aria-label="' + r + ' 야간 단가"></td>' +
+          '<td><input type="number" min="0" step="1" data-rate="' + r + '" data-key="holiday" value="' + row.holiday + '" aria-label="' + r + ' 휴일 단가"></td></tr>';
+      }).join('') +
+      '</tbody></table>' +
+      '<p class="hint">' + ry + '년 단가표를 수정합니다. 기본값은 2026년 단가표(원본 엑셀 검증값)이며 2027년은 잠정 동일 적용입니다.</p>' +
+      '<div class="btn-row"><button type="submit" class="btn primary">단가 저장</button><button type="button" class="btn" onclick="App.resetRates()">' + ry + '년 기본값으로</button></div>' +
+      '<div class="row2"><div class="field"><label for="newRateYear">새 연도 단가표 추가</label><input id="newRateYear" type="number" min="2026" max="2100" step="1" placeholder="예: 2028"></div>' +
+      '<div class="field"><span class="lbl">&nbsp;</span><button type="button" class="btn" onclick="App.addRateYear()">연도 추가</button></div></div>' +
+      '</form>';
+
+    // 2) 색상·연차·공동근무
+    html += '<form class="settings-block" onsubmit="App.saveDisplaySettings(event)">' +
+      '<h3>근무 색상 · 연차 · 공동근무</h3>' +
+      COLOR_KEYS.map(function (kv) {
+        return '<div class="color-row"><label for="col_' + kv[0] + '">' + kv[1] + '</label><input type="color" id="col_' + kv[0] + '" value="' + esc(s.colors[kv[0]]) + '"></div>';
+      }).join('') +
+      '<div class="row2"><div class="field"><label for="setGrant">연간 연가 부여일수</label><input id="setGrant" type="number" min="0" max="80" step="0.5" value="' + s.annualGrant + '"></div>' +
+      '<div class="field"><label for="setJoint">공동근무(분)</label><input id="setJoint" type="number" min="0" max="120" step="5" value="' + s.jointMinutes + '"></div></div>' +
+      '<div class="btn-row"><button type="submit" class="btn primary">저장</button><button type="button" class="btn" onclick="App.resetColors()">색상 기본값</button></div></form>';
+
+    // 3) 추가 공휴일
+    var extras = Object.keys(s.extraHolidays).sort();
+    html += '<form class="settings-block" onsubmit="App.addExtraHoliday(event)">' +
+      '<h3>추가 공휴일</h3>' +
+      '<div class="row2"><div class="field"><label for="hDate">날짜</label><input id="hDate" type="date" required></div>' +
+      '<div class="field"><label for="hName">이름</label><input id="hName" type="text" maxlength="20" placeholder="예: 임시휴일"></div></div>' +
+      '<div class="btn-row"><button type="submit" class="btn primary">추가</button></div>' +
+      (extras.length
+        ? '<div class="extras-list">' + extras.map(function (d) {
+            return '<span class="chip">' + esc(d) + ' ' + esc(s.extraHolidays[d]) + ' <button type="button" class="btn sm danger" style="min-height:22px;padding:0 6px" onclick="App.removeExtraHoliday(\'' + d + '\')" aria-label="추가 공휴일 삭제">✕</button></span>';
+          }).join('') + '</div>'
+        : '<p class="hint">추가한 공휴일이 없습니다. 2026·2027년 법정 공휴일과 대체공휴일은 기본으로 들어 있어요.</p>') +
+      '</form>';
+
+    // 4) 내보내기 · 백업
+    html += '<div class="settings-block"><h3>내보내기 · 백업</h3>' +
+      '<p class="hint">' + view.year + '년 ' + view.month + '월 기준 3개 양식(1. 근무상황 / 3. 비번일 시간외근무 / 5. 시스템 업로드). 성명·주민번호는 빈칸으로 내보내집니다.</p>' +
+      '<div class="btn-row"><button type="button" class="btn primary" onclick="App.exportXlsx()">엑셀(.xlsx) 3시트</button>' +
+      '<button type="button" class="btn" onclick="App.exportCsvAll()">CSV 3종</button>' +
+      '<button type="button" class="btn" onclick="App.exportBackup()">백업 JSON 저장</button>' +
+      '<button type="button" class="btn" onclick="App.pickImport()">백업 불러오기</button></div>' +
+      '<p class="hint">기기를 바꾸거나 브라우저 캐시를 지우기 전에 백업 JSON을 꼭 저장해 두세요.</p></div>';
+
+    // 5) 설치 안내 · 초기화
+    html += '<div class="settings-block"><h3>홈 화면에 앱처럼 설치</h3><p class="hint">· 안드로이드 크롬: 주소창 오른쪽 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b><br>· 아이폰 사파리: 공유(□↑) → <b>홈 화면에 추가</b><br>· 설치 후에는 인터넷 없이도 작동합니다.</p></div>';
+    html += '<div class="settings-block"><h3>데이터 초기화</h3><p class="hint">모든 기록(일정·복무·추가근무·설정)이 이 브라우저에서 삭제됩니다. 되돌릴 수 없어요.</p>' +
+      '<button type="button" class="btn danger" onclick="App.resetAll()">전체 초기화</button></div>';
+
+    $('modalBody').innerHTML = html;
+  }
+
+  function openSettings() { renderSettings(); openModal('설정'); }
+
+  function savePaySettings(evt) {
+    evt.preventDefault();
+    var s = state.settings;
+    var ry = C.rateYearFor(s.rates, s.rateYear);
+    var rank = $('setRank').value;
+    s.rank = rank;
+    var selYear = parseInt($('setRateYear').value, 10);
+    if (!isNaN(selYear)) s.rateYear = selYear;
+    if (!s.rates[ry]) s.rates[ry] = {};
+    Array.prototype.forEach.call($('modalBody').querySelectorAll('input[data-rate]'), function (inp) {
+      var r = inp.getAttribute('data-rate'), k = inp.getAttribute('data-key');
+      if (!s.rates[ry][r]) s.rates[ry][r] = { overtime: 0, night: 0, holiday: 0 };
+      s.rates[ry][r][k] = Math.max(0, Math.round(+inp.value || 0));
+    });
+    save(); render(); renderSettings(); toast('단가표를 저장했습니다');
+  }
+
+  function changeRateYearView(year) {
+    state.settings.rateYear = parseInt(year, 10);
+    save(); render(); renderSettings();
+  }
+
+  function resetRates() {
+    var s = state.settings;
+    var ry = C.rateYearFor(s.rates, s.rateYear);
+    var base = C.DEFAULT_RATES[ry] || C.DEFAULT_RATES['2027'];
+    askYesNo(ry + '년 단가표를 기본값으로 되돌릴까요?', { okText: '되돌리기', danger: true }).then(function (ok) {
+      if (!ok) return;
+      s.rates[ry] = JSON.parse(JSON.stringify(base));
+      save(); render(); renderSettings(); toast(ry + '년 단가표를 기본값으로 되돌렸습니다');
+    });
+  }
+
+  function addRateYear() {
+    var s = state.settings;
+    var y = parseInt($('newRateYear').value, 10);
+    if (isNaN(y) || y < 2020 || y > 2100) { toast('연도를 확인하세요(예: 2028)'); return; }
+    if (s.rates[y]) { toast(y + '년 단가표가 이미 있습니다'); return; }
+    var prev = C.rateYearFor(s.rates, y);
+    s.rates[y] = JSON.parse(JSON.stringify(s.rates[prev] || C.DEFAULT_RATES['2027']));
+    s.rateYear = y;
+    save(); render(); renderSettings(); toast(y + '년 단가표를 ' + prev + '년 기준으로 추가했습니다');
+  }
+
+  function saveDisplaySettings(evt) {
+    evt.preventDefault();
+    var s = state.settings;
+    COLOR_KEYS.forEach(function (kv) {
+      var v = $('col_' + kv[0]).value;
+      if (/^#[0-9a-fA-F]{6}$/.test(v)) s.colors[kv[0]] = v;
+    });
+    s.annualGrant = Math.max(0, +$('setGrant').value || 0);
+    s.jointMinutes = Math.max(0, Math.round(+$('setJoint').value || 0));
+    save(); render(); renderSettings(); toast('설정을 저장했습니다');
+  }
+
+  function resetColors() {
+    state.settings.colors = Object.assign({}, C.DEFAULT_COLORS);
+    save(); render(); renderSettings(); toast('색상을 기본값으로 되돌렸습니다');
+  }
+
+  function addExtraHoliday(evt) {
+    evt.preventDefault();
+    var date = $('hDate').value;
+    var name = $('hName').value.trim() || '추가 휴일';
+    if (!C.isValidDate(date)) { toast('날짜를 확인하세요'); return; }
+    if (C.DEFAULT_HOLIDAYS[date]) { toast('이미 내장된 공휴일입니다'); return; }
+    state.settings.extraHolidays[date] = name;
+    save(); render(); renderSettings(); toast(date + ' 추가 공휴일을 등록했습니다');
+  }
+  function removeExtraHoliday(date) {
+    delete state.settings.extraHolidays[date];
+    save(); render(); renderSettings(); toast('추가 공휴일을 삭제했습니다');
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 내보내기 · 백업 · 초기화
+   * ------------------------------------------------------------------ */
+  function exportState() {
+    var s = state.settings;
+    var settings = Object.assign({}, s, { team: activeTeam() });
+    return { settings: settings, data: state.data, events: state.events };
+  }
+  function download(filename, blob) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+  }
+  function downloadText(filename, text, mime) {
+    download(filename, new Blob(['\ufeff' + text], { type: mime || 'text/csv;charset=utf-8' }));
+  }
+  function exportXlsx() {
+    try {
+      var sheets = C.buildExportSheets(exportState(), view.year, view.month);
+      var bytes = C.buildXlsx(sheets);
+      download(view.year + '년-' + pad2(view.month) + '월_119근무수당_3시트.xlsx',
+        new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      toast('엑셀(.xlsx) 3시트를 내려받았습니다');
+    } catch (e) { toast('엑셀 생성 중 오류: ' + e.message); }
+  }
+  function exportCsvAll() {
+    try {
+      var sheets = C.buildExportSheets(exportState(), view.year, view.month);
+      sheets.forEach(function (sh) {
+        downloadText(view.year + '년-' + pad2(view.month) + '월_' + sh.name + '.csv', C.toCSV(sh.rows));
+      });
+      toast('CSV 3종을 내려받았습니다');
+    } catch (e) { toast('CSV 생성 중 오류: ' + e.message); }
+  }
+  function exportBackup() {
+    var payload = { app: '119근무수당', version: 1, exportedAt: new Date().toISOString(), state: state };
+    download('119근무수당_백업_' + todayStr() + '.json', new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    toast('백업 파일을 저장했습니다');
+  }
+  function pickImport() { $('importFile').value = ''; $('importFile').click(); }
+  function handleImportFile(evt) {
+    var file = evt.target.files && evt.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var incoming;
+      try {
+        var parsed = JSON.parse(String(reader.result));
+        incoming = parsed && parsed.state ? parsed.state : parsed;
+        if (!incoming || typeof incoming !== 'object' || !incoming.settings || !incoming.data) throw new Error('백업 파일 형식이 아닙니다');
+      } catch (e) { toast('불러오기 실패: ' + e.message); return; }
+      askYesNo('백업 파일의 내용으로 현재 기록을 바꿀까요? 현재 기록은 덮어써집니다.', { okText: '불러오기', danger: true }).then(function (ok) {
+        if (!ok) return;
+        try {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(incoming)); } catch (e) {}
+          state = loadState();
+          render(); renderSettings();
+          toast('백업을 불러왔습니다');
+        } catch (e) { toast('불러오기 실패: ' + e.message); }
+      });
+    };
+    reader.readAsText(file);
+  }
+  function resetAll() {
+    askYesNo('모든 기록과 설정을 이 브라우저에서 삭제할까요? 되돌릴 수 없습니다.', { okText: '다음', danger: true }).then(function (ok) {
+      if (!ok) return;
+      return askYesNo('정말 삭제하시겠어요? 필요하면 먼저 백업 JSON을 저장하세요.', { okText: '삭제', danger: true }).then(function (ok2) {
+        if (!ok2) return;
+        try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(VIEW_KEY); } catch (e) {}
+        state = defaultState();
+        var now = new Date();
+        view = { year: now.getFullYear(), month: now.getMonth() + 1 };
+        save(); saveView(); render(); renderSettings();
+        toast('초기화했습니다');
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 월 이동 · 월 선택
+   * ------------------------------------------------------------------ */
+  function changeMonth(delta) {
+    var m = view.month + delta, y = view.year;
+    while (m < 1) { m += 12; y--; }
+    while (m > 12) { m -= 12; y++; }
+    view = { year: y, month: m };
+    saveView(); render();
+  }
+  function jumpMonth(y, m) {
+    view = { year: y, month: m };
+    saveView(); closeModal(); render();
+  }
+  function openMonthPicker() {
+    var now = new Date();
+    var maxY = Math.max(2027, view.year, now.getFullYear());
+    var html = '';
+    for (var y = 2026; y <= maxY; y++) {
+      html += '<div class="month-picker"><div class="yr">' + y + '년' + (y === 2026 ? ' (2027-01-05 4조 전환 전)' : '') + '</div>';
+      for (var m = 1; m <= 12; m++) {
+        var on = (y === view.year && m === view.month);
+        html += '<button type="button" class="' + (on ? 'on' : '') + '" onclick="App.jumpMonth(' + y + ',' + m + ')">' + m + '월</button>';
+      }
+      html += '</div>';
+    }
+    $('modalBody').innerHTML = html;
+    openModal('월 선택');
+  }
+  function goToday() {
+    var now = new Date();
+    view = { year: now.getFullYear(), month: now.getMonth() + 1 };
+    saveView(); render();
+  }
+  function setTeam(t) {
+    var s = state.settings;
+    if (s.mode === 'center') s.teams.center = t; else s.teams.office = t;
+    s.team = activeTeam();
+    save(); render();
+  }
+  function switchMode(mode) {
+    var s = state.settings;
+    if (s.mode === mode) return;
+    if (s.mode === 'office' || s.mode === 'center') s.teams[s.mode] = activeTeam();
+    s.mode = mode;
+    if (mode === 'desk') s.team = 1; else s.team = activeTeam();
+    save(); render();
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 공개 App 객체 (인라인 onclick 핸들러)
+   * ------------------------------------------------------------------ */
+  window.App = {
+    openDay: openDay, backToDay: backToDay, closeModal: closeModal,
+    setTeam: setTeam, jumpMonth: jumpMonth, openMonthPicker: openMonthPicker,
+    showAttendanceForm: showAttendanceForm, syncAttendanceForm: syncAttendanceForm,
+    saveAttendance: saveAttendance, deleteAttendance: deleteAttendance,
+    showExtraForm: showExtraForm, setExtraMode: setExtraMode, saveExtra: saveExtra, deleteExtra: deleteExtra,
+    setJointOverride: setJointOverride, saveMemo: saveMemo,
+    saveDesk: saveDesk, deleteDesk: deleteDesk,
+    openEventForm: openEventForm, pickEventColor: pickEventColor, syncEventForm: syncEventForm,
+    saveEvent: saveEvent, deleteEvent: deleteEvent,
+    savePaySettings: savePaySettings, changeRateYearView: changeRateYearView, resetRates: resetRates, addRateYear: addRateYear,
+    saveDisplaySettings: saveDisplaySettings, resetColors: resetColors,
+    addExtraHoliday: addExtraHoliday, removeExtraHoliday: removeExtraHoliday,
+    exportXlsx: exportXlsx, exportCsvAll: exportCsvAll, exportBackup: exportBackup, pickImport: pickImport, resetAll: resetAll
+  };
+
+  /* ------------------------------------------------------------------ *
+   * 초기화
+   * ------------------------------------------------------------------ */
+  function bind() {
+    $('prevMonth').addEventListener('click', function () { changeMonth(-1); });
+    $('nextMonth').addEventListener('click', function () { changeMonth(1); });
+    $('monthLabel').addEventListener('click', openMonthPicker);
+    $('todayBtn').addEventListener('click', goToday);
+    $('btnSettings').addEventListener('click', openSettings);
+    $('modalClose').addEventListener('click', closeModal);
+    $('modeTabs').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-mode]');
+      if (b) switchMode(b.getAttribute('data-mode'));
+    });
+    $('importFile').addEventListener('change', handleImportFile);
+    modalEl().addEventListener('click', function (e) { if (e.target === modalEl()) closeModal(); });
+    modalEl().addEventListener('close', function () { modalCtx.day = null; modalCtx.eventFromDay = null; });
+    $('confirmOk').addEventListener('click', function () { settleAsk(true); });
+    $('confirmCancel').addEventListener('click', function () { settleAsk(false); });
+    var cdlg = confirmEl();
+    if (cdlg) {
+      cdlg.addEventListener('click', function (e) { if (e.target === cdlg) settleAsk(false); });
+      cdlg.addEventListener('cancel', function (e) { e.preventDefault(); settleAsk(false); });
+      cdlg.addEventListener('close', function () { if (askCtx.resolve) settleAsk(false); });
+    }
+  }
+
+  function registerSW() {
+    try {
+      if (!('serviceWorker' in navigator) || !navigator.serviceWorker || typeof navigator.serviceWorker.register !== 'function') return;
+      var proto = (window.location && window.location.protocol) || '';
+      if (proto !== 'http:' && proto !== 'https:') return; /* file:// · pickle: 등에서는 등록 시도하지 않음 */
+      window.addEventListener('load', function () {
+        try {
+          var p = navigator.serviceWorker.register('sw.js');
+          if (p && typeof p.catch === 'function') p.catch(function () { /* 오프라인 파일:// 실행 등에서는 조용히 넘어감 */ });
+        } catch (e) { /* 미니앱 웹뷰 등: 조용히 넘어감 */ }
+      });
+    } catch (e) { /* ignore */ }
+  }
+
+  function init() {
+    try {
+      var saved = JSON.parse(localStorage.getItem(VIEW_KEY));
+      if (saved && saved.year >= 2000 && saved.month >= 1 && saved.month <= 12) view = { year: saved.year, month: saved.month };
+    } catch (e) { /* ignore */ }
+    if (!view || !view.year) {
+      var now = new Date();
+      view = { year: now.getFullYear(), month: now.getMonth() + 1 };
+    }
+    state.settings.team = state.settings.mode === 'desk' ? 1 : activeTeam();
+    bind();
+    render();
+    registerSW();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
