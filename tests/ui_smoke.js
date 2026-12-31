@@ -179,12 +179,43 @@
   has(E('counterpart'), '내근 기준', '내근 기준 안내');
   has(E('summarySection'), '내근 초과근무 예상 지급액', '내근 요약 카드');
   has(E('summarySection'), '10시간', '기록 없을 때 지급시간 10시간');
+  // 내근 표기 — 평일은 '주간' 배지, 주말·공휴일은 빈 배지(휴무)
+  has(E('counterpart'), '평일은 주간(09:00~18:00)', '내근 기준 안내에 평일 주간 표시');
+  has(E('counterpart'), '주말·공휴일은 휴무', '내근 기준 안내에 주말·공휴일 휴무 표시');
+  has(cellOf('2027-01-05'), '<span class="badge shift-주">주간</span>', '내근 평일 01-05 주간 배지');
+  has(cellOf('2027-01-04'), '<span class="badge shift-주">주간</span>', '내근 월요일 01-04 주간 배지');
+  ok(isBlankBadge(cellOf('2027-01-02')), '내근 토요일 01-02는 빈 배지(휴무)');
+  ok(isBlankBadge(cellOf('2027-01-03')), '내근 일요일 01-03는 빈 배지(휴무)');
+  ok(isBlankBadge(cellOf('2027-01-01')), '내근 공휴일 01-01(신정)은 빈 배지(휴무)');
+  hasNot(cellOf('2027-01-02'), '>주간<', '내근 토요일에 주간 배지 없음');
+  has(cellOf('2027-01-05'), 'aria-label="2027-01-05 주간 · 내근 기록 없음 상세"', '내근 평일 aria-label에 주간');
+  has(cellOf('2027-01-02'), 'aria-label="2027-01-02 휴무 · 내근 기록 없음 상세"', '내근 토요일 aria-label에 휴무');
+  has(E('legend'), '</i>주간</span>', '내근 범례에 주간 스와치');
+  has(E('legend'), '초과근무 기록', '내근 범례에 초과근무 기록 스와치');
+  // 평일 상세 모달 — 주간 배지·시간·내근 근무자
   App.openDay('2027-01-05');
+  has(E('modalBody'), 'shift-주">주간</span>', '내근 평일 상세 모달 주간 배지');
+  has(E('modalBody'), '09:00~18:00 · 기본 8시간', '내근 평일 상세 모달 시간');
+  has(E('modalBody'), '내근 근무자', '내근 평일 상세 모달 내근 근무자');
   has(E('modalBody'), '초과근무 공제(분)', '내근 출퇴근 폼');
+  // 주말 상세 모달 — 휴무
+  App.openDay('2027-01-02');
+  has(E('modalBody'), 'shift-휴">휴무</span>', '내근 토요일 상세 모달 휴무 배지');
+  has(E('modalBody'), '내근 근무자', '내근 토요일 상세 모달 내근 근무자');
+  hasNot(E('modalBody'), '09:00~18:00 · 기본 8시간', '내근 토요일 모달에는 평일 시간 없음');
+  // 공휴일 상세 모달 — 휴무 + 공휴일명
+  App.openDay('2027-01-01');
+  has(E('modalBody'), 'shift-휴">휴무</span>', '내근 공휴일 상세 모달 휴무 배지');
+  has(E('modalBody'), '공휴일 · 신정', '내근 공휴일 상세 모달 공휴일명');
+  App.openDay('2027-01-05');
   E('dkIn').value = '08:00'; E('dkOut').value = '19:00'; E('dkDeduct').value = '0'; E('dkMemo').value = '';
   App.saveDesk(evt(), '2027-01-05');
   ok(S().data['2027-01-05'].desk.in === '08:00' && S().data['2027-01-05'].desk.out === '19:00', '내근 기록 저장');
   has(E('modalBody'), '2시간', '내근 초과근무 2시간');
+  has(cellOf('2027-01-05'), '<span class="badge shift-주">주간</span>', '기록 후에도 평일 주간 배지');
+  has(cellOf('2027-01-05'), '08:00~19:00', '기록 후 출퇴근 시각 표시');
+  has(cellOf('2027-01-05'), '초과 2시간', '기록 후 초과 시간 표시');
+  has(cellOf('2027-01-05'), 'aria-label="2027-01-05 주간 · 초과 2시간 상세"', '기록 후 aria-label에 초과 시간');
   var sumD = noComma(E('summarySection')._html);
   has(sumD, '12시간', '내근 지급시간 10 + 2 = 12시간');
   has(sumD, '151000', '내근 예상 지급액 12 × 12,584 = 151,008 → 10원 미만 절사 151,000원');
@@ -262,7 +293,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v10', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v11', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -669,9 +700,21 @@
   ok(emptyCen > 0 && visibleCen > 0, '센터 보기 — 빈 배지·근무 배지 둘 다 존재: ' + emptyCen + '/' + visibleCen);
   has(cellOf('2027-01-06'), '<span class="badge shift-empty" aria-hidden="true">&nbsp;</span><span class="cp">주', '센터 보기 비번일에도 빈 배지 뒤에 주○·야○ 표시');
 
-  // 내근 보기 — 근무 배지·빈 배지를 쓰지 않습니다.
+  // 내근 보기 — 평일은 '주간' 배지, 주말·공휴일은 빈 배지(휴무)로 자리를 지킵니다.
   switchTab('desk'); App.jumpMonth(2027, 1);
-  hasNot(E('calGrid'), 'shift-empty', '내근 보기에는 빈 배지 없음');
+  var cellsDesk = cellsOf();
+  ok(cellsDesk.length === 31, '내근 보기 2027년 1월 칸 31개');
+  var deskVisible = 0, deskEmpty = 0;
+  cellsDesk.forEach(function (c) {
+    var b = badgeOf(c);
+    if (b && b.cls === 'empty') deskEmpty++;
+    if (b && b.cls === '주' && b.text === '주간') deskVisible++;
+  });
+  // 2027년 1월: 평일 20일(신정 제외) 주간 · 주말 10일 + 신정 1일 = 11일 빈 배지
+  ok(deskVisible === 20 && deskEmpty === 11, '내근 보기 — 주간 배지 20일 · 빈 배지 11일: ' + deskVisible + '/' + deskEmpty);
+  has(cellOf('2027-01-04'), '<span class="badge shift-주">주간</span>', '내근 보기 01-04 평일 주간 배지');
+  ok(isBlankBadge(cellOf('2027-01-02')), '내근 보기 01-02 토요일은 빈 배지');
+  hasNot(cellOf('2027-01-02'), '주간', '내근 보기 01-02 토요일에는 주간 표기 없음');
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
 
   console.log('\n■ UI 12. 추가근무 빠른 선택 — 주간(9시간) · 야간(15시간)');

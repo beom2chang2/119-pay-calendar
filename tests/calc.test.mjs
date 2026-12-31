@@ -444,6 +444,36 @@ section('7. 내근(desk) 모드 — 09시 이전·18시 이후, 10 + MIN(45, FLO
   eq(res.desk.hourlyRate, 12584, '시간당 단가 12,584원(소방교)');
   eq(res.desk.estimatedPay, 377520, '예상 지급액 30 × 12,584 = 377,520원');
   eq(res.pay.total, 377520, '내근 pay.total = 예상 지급액');
+
+  // 내근 표기 — 주말·공휴일이 아닌 평일은 '주간', 주말·공휴일은 '휴무' (계산 수치는 그대로)
+  let dd = C.computeDay('2027-01-04', ctxOf('desk', null, {}));   // 월요일
+  eq(dd.shift, '주', '내근 평일 → shift 주');
+  eq(dd.label, '주간', '내근 평일 → label 주간');
+  dd = C.computeDay('2027-01-02', ctxOf('desk', null, {}));       // 토요일
+  eq(dd.shift, '휴', '내근 토요일 → shift 휴');
+  eq(dd.label, '휴무', '내근 토요일 → label 휴무');
+  eq(dd.desk, null, '내근 주말 기록 없음 → desk null');
+  dd = C.computeDay('2027-01-03', ctxOf('desk', null, {}));       // 일요일
+  eq(dd.shift, '휴', '내근 일요일 → shift 휴');
+  eq(dd.label, '휴무', '내근 일요일 → label 휴무');
+  dd = C.computeDay('2027-01-01', ctxOf('desk', null, {}));       // 신정(평일 공휴일)
+  eq(dd.isHoliday, true, '2027-01-01은 공휴일');
+  eq(dd.shift, '휴', '내근 공휴일 → shift 휴');
+  eq(dd.label, '휴무', '내근 공휴일 → label 휴무');
+  eq(dd.holidayLabel, '신정', '내근 공휴일 이름은 그대로 유지');
+  // 주말·공휴일에 출퇴근을 기록해도 초과근무 계산은 기존과 같음
+  const deskHolidayData = { '2027-01-02': { desk: { in: '08:00', out: '19:00', deductMin: 0 } } };
+  dd = C.computeDay('2027-01-02', ctxOf('desk', null, deskHolidayData));
+  eq(dd.shift, '휴', '내근 주말(기록 있음) → shift 휴');
+  eq(dd.label, '휴무', '내근 주말(기록 있음) → label 휴무');
+  eq(dd.desk.total, 120, '내근 주말 기록 초과근무 120분 그대로');
+  eq(dd.extraMin, 120, '내근 주말 extraMin 그대로');
+  // 월간 내근 요약의 주간·야간 일수는 기존처럼 0
+  eq(res.dayShiftDays, 0, '내근 월간 요약 dayShiftDays 0 유지');
+  eq(res.nightShiftDays, 0, '내근 월간 요약 nightShiftDays 0 유지');
+  eq(res.days[0].label, '휴무', '내근 월간 1일(신정) label 휴무');
+  eq(res.days[3].label, '주간', '내근 월간 1월 4일 label 주간');
+  eq(C.getShift('2027-01-04', 'desk', 1), '미', 'getShift(desk)는 기존처럼 미');
 }
 
 /* ================================================================== *

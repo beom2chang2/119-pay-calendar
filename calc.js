@@ -553,7 +553,10 @@
     };
 
     if (mode === 'desk') {
-      res.label = '내근';
+      // 내근 근무자: 주말·공휴일이 아닌 평일은 주간(09:00~18:00), 주말·공휴일은 휴무로 표기합니다.
+      // 초과근무 계산(res.desk·extraMin·workedMin)은 기존과 그대로입니다.
+      if (!res.isHoliday) { res.shift = '주'; res.label = '주간'; }
+      else { res.shift = '휴'; res.label = '휴무'; }
       var d = daily.desk;
       if (d && d.in && d.out) {
         var o = deskOvertime(d);

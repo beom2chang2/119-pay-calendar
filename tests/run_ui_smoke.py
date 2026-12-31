@@ -43,7 +43,7 @@ def static_checks():
     app = read("app.js")
     css = read("styles.css")
 
-    ok("CACHE_NAME = 'pay119-v10'" in sw, "sw.js 캐시 이름 pay119-v10")
+    ok("CACHE_NAME = 'pay119-v11'" in sw, "sw.js 캐시 이름 pay119-v11")
     ok("cache: 'no-store'" in sw, "sw.js 네트워크 요청 no-store(네트워크 우선)")
     ok("ignoreSearch: true" in sw, "sw.js 캐시 찾을 때 ?v= 쿼리 무시")
     ok("self.skipWaiting()" in sw, "sw.js install에서 skipWaiting")
@@ -52,14 +52,14 @@ def static_checks():
     ok("req.mode === 'navigate'" in sw, "sw.js 페이지 이동 요청 처리")
     ok("self.addEventListener('message'" in sw, "sw.js 페이지 메시지(SKIP_WAITING) 처리")
 
-    ok('href="styles.css?v=10"' in html, "index.html styles.css?v=10")
-    ok('src="calc.js?v=10"' in html, "index.html calc.js?v=10")
-    ok('src="app.js?v=10"' in html, "index.html app.js?v=10")
+    ok('href="styles.css?v=11"' in html, "index.html styles.css?v=11")
+    ok('src="calc.js?v=11"' in html, "index.html calc.js?v=11")
+    ok('src="app.js?v=11"' in html, "index.html app.js?v=11")
 
     ok("updateViaCache: 'none'" in app, "app.js updateViaCache: 'none'")
     ok("'controllerchange'" in app, "app.js controllerchange 자동 새로고침")
     ok("'visibilitychange'" in app, "app.js 화면 복귀 시 업데이트 확인")
-    ok("APP_VERSION = 'v10'" in app, "app.js 버전 v10 표시")
+    ok("APP_VERSION = 'v11'" in app, "app.js 버전 v11 표시")
     ok("swReloading" in app, "app.js 이중 새로고침 방지 플래그(swReloading)")
 
     # 화면 테마 8종 — CSS에 테마별 정의·밝은 그라데이션·글자색(잉크)이 모두 있는지

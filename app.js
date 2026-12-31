@@ -309,7 +309,7 @@
         ? '센터 기준 · 3조 당비비 (' + centerOrderText() + ')'
         : '센터 기준 · 3조 당비비 · 달력의 작은 글씨는 상황실 주간/야간 팀';
     } else {
-      txt = '내근 기준 · 날짜를 눌러 출근·퇴근 시각을 기록하세요';
+      txt = '내근 기준 · 평일은 주간(09:00~18:00) · 주말·공휴일은 휴무 · 날짜를 눌러 출근·퇴근을 기록하세요';
     }
     $('counterpart').textContent = txt;
   }
@@ -352,9 +352,14 @@
         d.specs.forEach(function (s) { if (types.indexOf(s.type) < 0) types.push(s.type); });
         if (types.length) inner += '<span class="mini leave">' + esc(types.join('·')) + '</span>';
         if (d.extraMin > 0) inner += '<span class="mini standby">+' + esc(C.minutesToText(d.extraMin)) + '</span>';
-      } else if (d.desk) {
-        inner += '<span class="mini desk">' + esc(d.desk.in) + '~' + esc(d.desk.out) + '</span>' +
-          '<span class="mini standby">초과 ' + esc(C.minutesToText(d.desk.total)) + '</span>';
+      } else {
+        // 내근 기준: 평일은 '주간' 배지, 주말·공휴일은 투명 스페이서로 배지 자리만 지킵니다.
+        if (d.shift === '주') inner += '<span class="badge shift-주">주간</span>';
+        else inner += '<span class="badge shift-empty" aria-hidden="true">&nbsp;</span>';
+        if (d.desk) {
+          inner += '<span class="mini desk">' + esc(d.desk.in) + '~' + esc(d.desk.out) + '</span>' +
+            '<span class="mini standby">초과 ' + esc(C.minutesToText(d.desk.total)) + '</span>';
+        }
       }
 
       var list = evByDate[d.date] || [];
@@ -364,7 +369,7 @@
       if (list.length > 2) inner += '<span class="more">+' + (list.length - 2) + '개</span>';
 
       html += '<button type="button" class="' + cls.join(' ') + '" data-date="' + d.date + '" onclick="App.openDay(\'' + d.date + '\')" aria-label="' +
-        esc(d.date + ' ' + (mode === 'desk' ? (d.desk ? '내근 ' + C.minutesToText(d.desk.total) : '내근 기록 없음') : d.label + (d.shift === '주' || d.shift === '야' || d.shift === '당' ? ' 근무' : '')) + ' 상세') + '">' + inner + '</button>';
+        esc(d.date + ' ' + (mode === 'desk' ? (d.label + (d.desk ? ' · 초과 ' + C.minutesToText(d.desk.total) : ' · 내근 기록 없음')) : d.label + (d.shift === '주' || d.shift === '야' || d.shift === '당' ? ' 근무' : '')) + ' 상세') + '">' + inner + '</button>';
     });
     $('calGrid').innerHTML = html;
   }
@@ -373,7 +378,9 @@
     var c = state.settings.colors;
     var html;
     if (state.settings.mode === 'desk') {
-      html = '<span class="lg"><i class="sw" style="background:' + esc(c.standby) + '"></i>초과근무 기록</span><span class="lg">· 날짜를 눌러 출근·퇴근을 기록하세요</span>';
+      html = '<span class="lg"><i class="sw" style="background:' + esc(c.day) + '"></i>주간</span>' +
+        '<span class="lg"><i class="sw" style="background:' + esc(c.standby) + '"></i>초과근무 기록</span>' +
+        '<span class="lg">· 날짜를 눌러 출근·퇴근을 기록하세요</span>';
     } else {
       var items = [['주간', c.day], ['야간', c.night], ['당직', c.duty], ['복무·휴가', c.leave], ['대기·추가', c.standby]];
       html = items.map(function (it) {
@@ -499,7 +506,7 @@
     applyTheme();
     applyColors();
     renderTabs(); renderTeamChips(); renderMonthLabel(); renderCounterpart();
-    renderCalendar(); renderSummary(); renderLeave(); renderEvents();
+    renderCalendar(); renderLegend(); renderSummary(); renderLeave(); renderEvents();
   }
 
   /* ------------------------------------------------------------------ *
@@ -621,7 +628,12 @@
     var body = '<div class="day-head">';
 
     if (mode === 'desk') {
-      body += '<span class="badge big shift-내근" style="background:var(--c-standby)">내근</span>';
+      if (d.shift === '주') {
+        body += '<span class="badge big shift-주">주간</span><span class="time">09:00~18:00 · 기본 8시간</span><span class="cp-line">내근 근무자</span>';
+      } else {
+        body += '<span class="badge big shift-휴">' + esc(d.label) + '</span><span class="cp-line">내근 근무자</span>';
+        if (d.holidayLabel) body += '<span class="cp-line">공휴일 · ' + esc(d.holidayLabel) + '</span>';
+      }
     } else if (d.shift === '주' || d.shift === '야' || d.shift === '당') {
       body += '<span class="badge big shift-' + d.shift + '">' + d.label + '</span><span class="time">' + C.shiftTimeText(d.shift) + ' · 기본 ' + (d.baseMin / 60) + '시간</span>';
       var cp = C.getCounterpart(date, mode, schedOf());
@@ -1545,7 +1557,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v10';
+  var APP_VERSION = 'v11';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;
