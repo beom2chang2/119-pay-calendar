@@ -289,6 +289,62 @@
   try { App.exportCsvAll(); ok(txt(E('toast')).indexOf('CSV') >= 0, 'CSV 3종 내보내기 실행'); } catch (e) { ok(false, 'CSV 내보내기 예외: ' + e.message); }
   try { App.exportBackup(); ok(txt(E('toast')).indexOf('백업') >= 0, '백업 JSON 저장 실행'); } catch (e) { ok(false, '백업 예외: ' + e.message); }
 
+  console.log('\n■ UI 7-2. 계급 선택 즉시 저장·고정');
+  // 설정 모달(단가표)이 열려 있는 상태. 저장하지 않은 단가 입력값이 계급 변경으로 지워지면 안 됩니다.
+  ok(E('modalTitle').textContent === '설정', '계급 테스트 시작: 설정 모달 열림');
+  E('modalBody').querySelectorAll('input[data-rate]')[0].value = '12345';
+  E('setRank').value = '소방위';
+  App.setRank('소방위');
+  ok(S().settings.rank === '소방위', '계급을 고르는 즉시 localStorage에 저장');
+  has(E('toast'), '계급을 소방위로 고정했습니다', '계급 고정 토스트');
+  has(E('summarySection'), '2027년 · 소방위', '요약 제목에 소방위 즉시 반영');
+  has(E('summarySection'), '2027년 소방위', '단가 줄에 소방위 즉시 반영');
+  hasNot(noComma(E('summarySection')._html), '538370', '요약 금액이 소방교 금액에서 소방위 기준으로 바뀜');
+  var rankRows = E('modalBody').querySelectorAll('.rate-table tbody tr');
+  ok(rankRows.length === 6, '단가표 행 6개');
+  var curRows = rankRows.filter(function (r) { return r.classList.contains('current'); });
+  ok(curRows.length === 1 && curRows[0].getAttribute('data-rank') === '소방위', '단가표에서 소방위 행만 강조');
+  ok(E('modalBody').querySelectorAll('input[data-rate]')[0].value === '12345', '계급 변경 중 저장 안 한 단가 입력값 유지');
+  App.setRank('없는계급');
+  ok(S().settings.rank === '소방위', '목록에 없는 계급은 무시');
+  // 적용 연도를 바꿔 설정 화면이 다시 그려져도 계급이 되돌아가지 않음
+  App.changeRateYearView('2026');
+  ok(S().settings.rateYear === 2026 && S().settings.rank === '소방위', '적용 연도 변경 후에도 소방위 유지');
+  ok(E('setRank').value === '소방위', '적용 연도 변경 후 계급 선택칸도 소방위');
+  has(E('summarySection'), '2026년 · 소방위', '연도 변경 후 요약도 2026년 · 소방위');
+  rankRows = E('modalBody').querySelectorAll('.rate-table tbody tr');
+  curRows = rankRows.filter(function (r) { return r.classList.contains('current'); });
+  ok(curRows.length === 1 && curRows[0].getAttribute('data-rank') === '소방위', '연도 변경 후에도 소방위 행 강조');
+  // 설정 모달을 닫았다 다시 열어도 유지
+  E('modalClose')._listeners.click[0]();
+  E('btnSettings')._listeners.click[0]();
+  ok(E('setRank').value === '소방위', '설정 모달을 다시 열어도 소방위');
+  // 저장된 계급 불러오기(loadState) — 올바른 계급은 유지, 잘못된 값은 기본 소방교로 보정
+  window.FileReader = function () {
+    var self = this;
+    this.readAsText = function (file) {
+      self.result = JSON.stringify({ app: '119근무수당', version: 1, state: file._state });
+      if (self.onload) self.onload({ target: self });
+    };
+  };
+  var savedRankState = JSON.parse(JSON.stringify(S()));
+  E('importFile')._listeners.change[0]({ target: { files: [{ _state: savedRankState }] } });
+  answerAsk(true);
+  ok(S().settings.rank === '소방위', '저장된 소방위 계급을 다시 불러와도 유지');
+  has(E('summarySection'), '소방위', '다시 불러온 뒤 요약에도 소방위');
+  var badRankState = JSON.parse(JSON.stringify(savedRankState));
+  badRankState.settings.rank = '없는계급';
+  E('importFile')._listeners.change[0]({ target: { files: [{ _state: badRankState }] } });
+  answerAsk(true);
+  ok(E('setRank').value === '소방교', '저장값의 계급이 잘못되면 기본 소방교로 보정');
+  has(E('summarySection'), '소방교', '잘못된 계급 저장값 → 요약도 기본 소방교');
+  App.setTeam(1);
+  ok(S().settings.rank === '소방교', '보정된 기본 계급이 저장에도 반영');
+  App.setRank('소방교');
+  App.changeRateYearView('2027');
+  ok(S().settings.rank === '소방교' && S().settings.rateYear === 2027, '계급 테스트 후 소방교·2027년으로 되돌림');
+  E('modalClose')._listeners.click[0]();
+
   console.log('\n■ UI 8. 전체 초기화(2단계 인앱 확인)');
   var beforeReset = S();
   App.resetAll();

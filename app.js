@@ -11,6 +11,7 @@
   var PRESET_EVENT_COLORS = ['#2563eb', '#7c3aed', '#ea580c', '#16a34a', '#0d9488', '#dc2626', '#db2777', '#ca8a04', '#64748b', '#0f172a'];
   var COLOR_KEYS = [['day', '주간'], ['night', '야간'], ['duty', '당직'], ['leave', '복무·휴가'], ['standby', '대기·추가']];
   var SCOPE_LABELS = { '전일': '전일', '반일|오전': '반일(오전)', '반일|오후': '반일(오후)', '시간': '시간' };
+  var DEFAULT_RANK = '소방교';
 
   /* ------------------------------------------------------------------ *
    * 상태
@@ -21,7 +22,7 @@
         mode: 'office',
         team: 1,
         teams: { office: 1, center: 1 },
-        rank: '소방교',
+        rank: DEFAULT_RANK,
         rateYear: 2027,
         rates: JSON.parse(JSON.stringify(C.DEFAULT_RATES)),
         colors: Object.assign({}, C.DEFAULT_COLORS),
@@ -44,6 +45,8 @@
       var s = JSON.parse(raw);
       if (!s || typeof s !== 'object') return d;
       s.settings = Object.assign(d.settings, s.settings || {});
+      // 저장된 계급이 목록에 없는 값이면 기본 계급으로 되돌립니다. 새 사용자(저장값 없음)만 기본 계급입니다.
+      if (C.RANKS.indexOf(s.settings.rank) < 0) s.settings.rank = DEFAULT_RANK;
       s.settings.teams = Object.assign({ office: 1, center: 1 }, s.settings.teams || {});
       s.settings.rates = s.settings.rates && typeof s.settings.rates === 'object' ? s.settings.rates : d.settings.rates;
       ['2026', '2027'].forEach(function (y) {
@@ -1000,7 +1003,7 @@
     // 1) 계급·단가표
     html += '<form class="settings-block" onsubmit="App.savePaySettings(event)">' +
       '<h3>계급 · 수당 단가표</h3>' +
-      '<div class="row2"><div class="field"><label for="setRank">계급</label><select id="setRank">' +
+      '<div class="row2"><div class="field"><label for="setRank">계급</label><select id="setRank" onchange="App.setRank(this.value)">' +
       C.RANKS.map(function (r) { return '<option' + (r === s.rank ? ' selected' : '') + '>' + r + '</option>'; }).join('') +
       '</select></div><div class="field"><label for="setRateYear">적용 연도</label><select id="setRateYear" onchange="App.changeRateYearView(this.value)">' +
       years.map(function (y) { return '<option value="' + y + '"' + (y === ry ? ' selected' : '') + '>' + y + '년' + (y === 2027 ? ' (잠정)' : '') + '</option>'; }).join('') +
@@ -1008,7 +1011,7 @@
       '<table class="rate-table"><thead><tr><th>계급</th><th>시간외(원/h)</th><th>야간(원/h)</th><th>휴일(원/일)</th></tr></thead><tbody>' +
       C.RANKS.map(function (r) {
         var row = table[r] || { overtime: 0, night: 0, holiday: 0 };
-        return '<tr class="' + (r === s.rank ? 'current' : '') + '"><td>' + r + '</td>' +
+        return '<tr class="' + (r === s.rank ? 'current' : '') + '" data-rank="' + r + '"><td>' + r + '</td>' +
           '<td><input type="number" min="0" step="1" data-rate="' + r + '" data-key="overtime" value="' + row.overtime + '" aria-label="' + r + ' 시간외 단가"></td>' +
           '<td><input type="number" min="0" step="1" data-rate="' + r + '" data-key="night" value="' + row.night + '" aria-label="' + r + ' 야간 단가"></td>' +
           '<td><input type="number" min="0" step="1" data-rate="' + r + '" data-key="holiday" value="' + row.holiday + '" aria-label="' + r + ' 휴일 단가"></td></tr>';
@@ -1123,6 +1126,23 @@
   function changeRateYearView(year) {
     state.settings.rateYear = parseInt(year, 10);
     save(); render(); renderSettings();
+  }
+
+  // 계급을 고르는 즉시 저장·고정 — 따로 저장 버튼을 누르지 않아도 되고,
+  // 적용 연도를 바꿔 설정 화면이 다시 그려져도 방금 고른 계급이 그대로 유지됩니다.
+  function setRank(rank) {
+    if (C.RANKS.indexOf(rank) < 0) return;
+    state.settings.rank = rank;
+    save();
+    render();
+    // 설정 모달의 단가표 강조 행만 그 자리에서 옮깁니다(아직 저장하지 않은 단가 입력값은 유지).
+    var body = $('modalBody');
+    if (body && body.querySelectorAll) {
+      Array.prototype.forEach.call(body.querySelectorAll('.rate-table tbody tr'), function (tr) {
+        tr.classList.toggle('current', tr.getAttribute('data-rank') === rank);
+      });
+    }
+    toast('계급을 ' + rank + '로 고정했습니다');
   }
 
   function resetRates() {
@@ -1365,7 +1385,7 @@
     saveDesk: saveDesk, deleteDesk: deleteDesk,
     openEventForm: openEventForm, pickEventColor: pickEventColor, syncEventForm: syncEventForm,
     saveEvent: saveEvent, deleteEvent: deleteEvent,
-    savePaySettings: savePaySettings, changeRateYearView: changeRateYearView, resetRates: resetRates, addRateYear: addRateYear,
+    savePaySettings: savePaySettings, setRank: setRank, changeRateYearView: changeRateYearView, resetRates: resetRates, addRateYear: addRateYear,
     saveDisplaySettings: saveDisplaySettings, resetColors: resetColors,
     saveScheduleSettings: saveScheduleSettings, resetSchedules: resetSchedules,
     addExtraHoliday: addExtraHoliday, removeExtraHoliday: removeExtraHoliday,

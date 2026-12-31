@@ -69,7 +69,7 @@ npx serve .
 3. 저장소 → **Settings → Pages** → Source를 `Deploy from a branch`, Branch를 `main / (root)`로 저장합니다.
 4. 잠시 뒤 `https://<내계정>.github.io/<저장소>/` 주소로 열립니다.
    - 이 앱은 모든 경로가 상대 경로(`./`)라서 하위 폴더 주소에서도 그대로 동작합니다.
-5. 파일을 고쳐 다시 올릴 때는 `sw.js`의 `CACHE_NAME` 버전(현재 `pay119-v4`)을 올려 주세요.
+5. 파일을 고쳐 다시 올릴 때는 `sw.js`의 `CACHE_NAME` 버전(현재 `pay119-v5`)을 올려 주세요.
 
 ### 방법 B — Vercel
 

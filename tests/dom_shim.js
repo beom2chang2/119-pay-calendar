@@ -69,7 +69,35 @@
     var m;
     var rateInputs = [];
     var swatches = [];
-    if (parent) { parent._rateInputs = rateInputs; parent._swatches = swatches; }
+    var rateRows = [];
+    if (parent) { parent._rateInputs = rateInputs; parent._swatches = swatches; parent._rateRows = rateRows; }
+    // 단가표(.rate-table)의 행 — class(current) 와 data-rank 를 읽어 강조 행을 확인할 수 있게 합니다.
+    var tblStart = html.indexOf('<table class="rate-table">');
+    if (tblStart >= 0) {
+      var tblEnd = html.indexOf('</table>', tblStart);
+      var tblHtml = html.slice(tblStart, tblEnd > 0 ? tblEnd : html.length);
+      var trRe = /<tr([^>]*)><td>([^<]*)<\/td>([\s\S]*?)<\/tr>/g, trm;
+      while ((trm = trRe.exec(tblHtml))) {
+        (function (trAttrs, name) {
+          var rankM = /data-rank="([^"]*)"/.exec(trAttrs);
+          var clsM = /class="([^"]*)"/.exec(trAttrs);
+          var cls = (clsM ? clsM[1] : '').split(/\s+/).filter(function (x) { return !!x; });
+          var clsSet = cls.reduce(function (a, x) { a[x] = 1; return a; }, {});
+          var row = {
+            _rank: rankM ? rankM[1] : null,
+            _name: name,
+            getAttribute: function (k) { return k === 'data-rank' ? this._rank : null; },
+            classList: {
+              _s: clsSet,
+              toggle: function (x, f) { if (f === undefined) f = !this._s[x]; if (f) this._s[x] = 1; else delete this._s[x]; return !!f; },
+              contains: function (x) { return !!this._s[x]; }
+            },
+            querySelector: function (sel) { return sel === 'td' ? { textContent: this._name } : null; }
+          };
+          rateRows.push(row);
+        })(trm[1], unesc(trm[2].trim()));
+      }
+    }
     while ((m = re.exec(html))) {
       var attrsAll = m[2];
       if (m[1] === 'input' && /data-rate="/.test(attrsAll)) {
@@ -129,6 +157,7 @@
     if (sel === 'button' && el.id === 'modeTabs') return g.__modeButtons;
     if (sel === 'input[data-rate]') return el._rateInputs || [];
     if (sel === '.swatch') return el._swatches || [];
+    if (sel === '.rate-table tbody tr') return el._rateRows || [];
     return [];
   }
 
