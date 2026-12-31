@@ -262,7 +262,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v9', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v10', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -288,7 +288,7 @@
   App.saveDisplaySettings(evt());
   ok(S().settings.colors.day === '#0ea5e9' && S().settings.annualGrant === 25, '색상·연차 저장');
   App.resetColors();
-  ok(S().settings.colors.day === '#2B8CEE', '색상 기본값 되돌리기 — 현재 테마(clean) 기본색 #2B8CEE');
+  ok(S().settings.colors.day === '#3B82F6', '색상 기본값 되돌리기 — 현재 테마(clean) 기본색 #3B82F6');
   E('hDate').value = '2027-01-05'; E('hName').value = '임시휴일';
   App.addExtraHoliday(evt());
   ok(S().settings.extraHolidays['2027-01-05'] === '임시휴일', '추가 공휴일 등록');
@@ -371,17 +371,23 @@
   if (typeof __drainJobs === 'function') __drainJobs();
   E('modalClose')._listeners.click[0]();
 
-  console.log('\n■ UI 7-4. 화면 테마 4종 — 화면·저장·근무 색상 연동');
+  console.log('\n■ UI 7-4. 화면 테마 8종 — 화면·저장·근무 색상 연동');
   E('btnSettings')._listeners.click[0]();
   has(E('modalBody'), '화면 테마', '설정 맨 위에 화면 테마 블록');
-  has(E('modalBody'), '클린 산뜻형', '테마 1 — 클린 산뜻형');
-  has(E('modalBody'), '119 레드 포인트형', '테마 2 — 119 레드 포인트형');
-  has(E('modalBody'), '파스텔 소프트형', '테마 3 — 파스텔 소프트형');
-  has(E('modalBody'), '밝게 다듬은 기존형', '테마 4 — 밝게 다듬은 기존형');
-  has(E('modalBody'), "App.setTheme('clean')", '클린 카드 → setTheme(clean)');
-  has(E('modalBody'), "App.setTheme('fire')", '레드 카드 → setTheme(fire)');
-  has(E('modalBody'), "App.setTheme('pastel')", '파스텔 카드 → setTheme(pastel)');
-  has(E('modalBody'), "App.setTheme('classic')", '기존형 카드 → setTheme(classic)');
+  has(E('modalBody'), '클린 블루', '테마 1 — 클린 블루');
+  has(E('modalBody'), '119 코랄레드', '테마 2 — 119 코랄레드');
+  has(E('modalBody'), '파스텔 스카이', '테마 3 — 파스텔 스카이');
+  has(E('modalBody'), '파스텔 핑크', '테마 4 — 파스텔 핑크');
+  has(E('modalBody'), '파스텔 피치', '테마 5 — 파스텔 피치');
+  has(E('modalBody'), '파스텔 민트', '테마 6 — 파스텔 민트');
+  has(E('modalBody'), '파스텔 라벤더', '테마 7 — 파스텔 라벤더');
+  has(E('modalBody'), '클래식 블루', '테마 8 — 클래식 블루');
+  ['clean', 'fire', 'pastel', 'coral', 'peach', 'mint', 'lavender', 'classic'].forEach(function (k) {
+    has(E('modalBody'), "App.setTheme('" + k + "')", '테마 카드 → setTheme(' + k + ')');
+    has(E('modalBody'), 'data-theme-key="' + k + '"', '테마 스와치 카드 ' + k);
+  });
+  var themeHtml = txt(E('modalBody'));
+  ok(themeHtml.split('data-theme-key=').length - 1 === 8, '테마 스와치 카드 8개(2열 × 4행)');
   has(E('modalBody'), '테마 변경 시 근무 색상', '테마 변경 시 근무 색상 변경 안내');
   ok(typeof App.setTheme === 'function', 'App.setTheme 공개');
   ok(document.documentElement.getAttribute('data-theme') === 'clean', '기본 테마 clean이 html에 적용');
@@ -390,14 +396,22 @@
   App.setTheme('fire');
   ok(document.documentElement.getAttribute('data-theme') === 'fire', 'setTheme(fire) → data-theme=fire');
   ok(S().settings.theme === 'fire', 'setTheme(fire) → localStorage 저장');
-  ok(S().settings.colors.day === '#F59E0B' && S().settings.colors.duty === '#EF4444', 'setTheme(fire) → 근무 색상도 레드 팔레트');
-  has(E('toast'), '119 레드 포인트형 테마로 바꿨습니다', '테마 변경 토스트');
-  has(E('modalBody'), '지금 테마: <b>119 레드 포인트형</b>', '설정에 지금 테마 표시');
+  ok(S().settings.colors.day === '#F59E0B' && S().settings.colors.duty === '#F0525E', 'setTheme(fire) → 근무 색상도 코랄레드 팔레트');
+  has(E('toast'), '119 코랄레드 테마로 바꿨습니다', '테마 변경 토스트');
+  has(E('modalBody'), '지금 테마: <b>119 코랄레드</b>', '설정에 지금 테마 표시');
   has(E('modalBody'), 'theme-card on', '선택된 테마 카드 강조');
 
   App.setTheme('pastel');
   ok(document.documentElement.getAttribute('data-theme') === 'pastel', 'setTheme(pastel) → data-theme=pastel');
-  ok(S().settings.colors.leave === '#15803D', 'setTheme(pastel) → 복무 색도 파스텔 팔레트');
+  ok(S().settings.colors.day === '#4A90E2' && S().settings.colors.leave === '#22B573', 'setTheme(pastel) → 스카이 파스텔 팔레트');
+  App.setTheme('coral');
+  ok(document.documentElement.getAttribute('data-theme') === 'coral' && S().settings.theme === 'coral', 'setTheme(coral) → 파스텔 핑크 적용·저장');
+  App.setTheme('peach');
+  ok(document.documentElement.getAttribute('data-theme') === 'peach' && S().settings.theme === 'peach', 'setTheme(peach) → 파스텔 피치 적용·저장');
+  App.setTheme('mint');
+  ok(document.documentElement.getAttribute('data-theme') === 'mint' && S().settings.colors.duty === '#F5A64C', 'setTheme(mint) → 파스텔 민트 적용·저장');
+  App.setTheme('lavender');
+  ok(document.documentElement.getAttribute('data-theme') === 'lavender' && S().settings.theme === 'lavender', 'setTheme(lavender) → 파스텔 라벤더 적용·저장');
   App.setTheme('classic');
   ok(document.documentElement.getAttribute('data-theme') === 'classic', 'setTheme(classic) → data-theme=classic');
   ok(S().settings.colors.day === '#2563EB', 'setTheme(classic) → 기존 근무 색상');
@@ -407,6 +421,15 @@
   App.setTheme('neon');
   ok(document.documentElement.getAttribute('data-theme') === 'classic', '목록에 없는 테마는 무시');
   ok(S().settings.theme === 'classic', '목록에 없는 테마는 저장되지 않음');
+
+  // 예전 저장값 호환 — 저장된 clean/fire/pastel/classic 테마는 그대로 유지
+  var legacyThemeState = JSON.parse(JSON.stringify(S()));
+  legacyThemeState.settings.theme = 'pastel';
+  E('importFile')._listeners.change[0]({ target: { files: [{ _state: legacyThemeState }] } });
+  answerAsk(true);
+  ok(S().settings.theme === 'pastel' && document.documentElement.getAttribute('data-theme') === 'pastel', '예전 저장값(pastel) 그대로 불러오기·적용');
+  App.resetColors();
+  ok(S().settings.colors.day === '#4A90E2' && S().settings.colors.duty === '#F5A64C', '색상 기본값 되돌리기 — 현재 테마(pastel) 기본색');
 
   App.setTheme('clean');
   ok(S().settings.theme === 'clean' && document.documentElement.getAttribute('data-theme') === 'clean', 'clean으로 복귀');

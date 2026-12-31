@@ -9,6 +9,7 @@ index.html의 요소 id, calc.js, app.js를 불러온 뒤 tests/ui_smoke.js를 �
 """
 import json
 import os
+import re
 import sys
 
 try:
@@ -42,7 +43,7 @@ def static_checks():
     app = read("app.js")
     css = read("styles.css")
 
-    ok("CACHE_NAME = 'pay119-v9'" in sw, "sw.js 캐시 이름 pay119-v9")
+    ok("CACHE_NAME = 'pay119-v10'" in sw, "sw.js 캐시 이름 pay119-v10")
     ok("cache: 'no-store'" in sw, "sw.js 네트워크 요청 no-store(네트워크 우선)")
     ok("ignoreSearch: true" in sw, "sw.js 캐시 찾을 때 ?v= 쿼리 무시")
     ok("self.skipWaiting()" in sw, "sw.js install에서 skipWaiting")
@@ -51,24 +52,38 @@ def static_checks():
     ok("req.mode === 'navigate'" in sw, "sw.js 페이지 이동 요청 처리")
     ok("self.addEventListener('message'" in sw, "sw.js 페이지 메시지(SKIP_WAITING) 처리")
 
-    ok('href="styles.css?v=9"' in html, "index.html styles.css?v=9")
-    ok('src="calc.js?v=9"' in html, "index.html calc.js?v=9")
-    ok('src="app.js?v=9"' in html, "index.html app.js?v=9")
+    ok('href="styles.css?v=10"' in html, "index.html styles.css?v=10")
+    ok('src="calc.js?v=10"' in html, "index.html calc.js?v=10")
+    ok('src="app.js?v=10"' in html, "index.html app.js?v=10")
 
     ok("updateViaCache: 'none'" in app, "app.js updateViaCache: 'none'")
     ok("'controllerchange'" in app, "app.js controllerchange 자동 새로고침")
     ok("'visibilitychange'" in app, "app.js 화면 복귀 시 업데이트 확인")
-    ok("APP_VERSION = 'v9'" in app, "app.js 버전 v9 표시")
+    ok("APP_VERSION = 'v10'" in app, "app.js 버전 v10 표시")
     ok("swReloading" in app, "app.js 이중 새로고침 방지 플래그(swReloading)")
 
-    # 화면 테마 4종 — CSS에 테마별 정의가 모두 있는지
-    for name in ("clean", "fire", "pastel", "classic"):
+    # 화면 테마 8종 — CSS에 테마별 정의·밝은 그라데이션·글자색(잉크)이 모두 있는지
+    theme_names = ("clean", "fire", "pastel", "coral", "peach", "mint", "lavender", "classic")
+    for name in theme_names:
         sel = ':root[data-theme="%s"]' % name
         ok(sel in css, "styles.css %s 테마 정의" % name)
         ok(css.count(sel) >= 2, "styles.css %s 테마 라이트+다크 정의" % name)
-    ok("THEMES = ['clean', 'fire', 'pastel', 'classic']" in app, "app.js 테마 4종 목록")
+        m = re.search(re.escape(sel) + r"\s*\{([^}]*)\}", css)
+        block = m.group(1) if m else ""
+        ok("--header-ink:" in block and "--hero-ink:" in block, "styles.css %s --header-ink/--hero-ink" % name)
+        ok("--header-from:" in block and "--header-to:" in block, "styles.css %s 헤더 그라데이션" % name)
+        ok("--hero-from:" in block and "--hero-to:" in block, "styles.css %s 히어로 그라데이션" % name)
+    # 칙칙한 어두운 끝색(버건디·남색)이 남아 있지 않은지
+    for old in ("#7A1029", "#7F1029", "#0F3FA8", "#3C5C82", "#172C6B"):
+        ok(old.lower() not in css.lower(), "styles.css에 칙칙한 옛 색 %s 없음" % old)
+    ok("rgba(15, 23, 42, .08)" in css, "app-header 그림자 완화(rgba(15, 23, 42, .08))")
+    # 파스텔 5종은 달력 배지가 틴트 배경 + 진한 글자
+    for name in ("pastel", "coral", "peach", "mint", "lavender"):
+        ok(':root[data-theme="%s"] .badge.shift-주' % name in css, "styles.css %s 파스텔 배지" % name)
+    ok("THEMES = ['clean', 'fire', 'pastel', 'coral', 'peach', 'mint', 'lavender', 'classic']" in app, "app.js 테마 8종 목록")
     ok("DEFAULT_THEME = 'clean'" in app, "app.js 기본 테마 clean")
     ok('document.documentElement.setAttribute(\'data-theme\'' in app, "app.js data-theme 적용")
+    ok('.theme-grid { display: grid; grid-template-columns: 1fr 1fr;' in css, "styles.css 테마 그리드 2열")
 
     print("\n■ 정적 점검(서비스 워커·버전 표기)")
     if failures:

@@ -10,28 +10,48 @@
   var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
   var PRESET_EVENT_COLORS = ['#2563eb', '#7c3aed', '#ea580c', '#16a34a', '#0d9488', '#dc2626', '#db2777', '#ca8a04', '#64748b', '#0f172a'];
   var COLOR_KEYS = [['day', '주간'], ['night', '야간'], ['duty', '당직'], ['leave', '복무·휴가'], ['standby', '대기·추가']];
-  /* 화면 테마 4가지 — 기본값 clean. 각 테마에 어울리는 근무 색상 세트를 함께 갖고 있습니다. */
-  var THEMES = ['clean', 'fire', 'pastel', 'classic'];
+  /* 화면 테마 8가지 — 기본값 clean. 각 테마에 어울리는 근무 색상 세트를 함께 갖고 있습니다. */
+  var THEMES = ['clean', 'fire', 'pastel', 'coral', 'peach', 'mint', 'lavender', 'classic'];
   var DEFAULT_THEME = 'clean';
   var THEME_INFO = {
     clean: {
-      name: '클린 산뜻형',
-      dots: ['#3182F6', '#2B8CEE', '#6366F1', '#F97316'],
-      colors: { day: '#2B8CEE', night: '#6366F1', duty: '#F97316', leave: '#16A34A', standby: '#0D9488' }
+      name: '클린 블루',
+      dots: ['#3182F6', '#5B9BFF', '#60A5FA', '#FB8A3C'],
+      colors: { day: '#3B82F6', night: '#7C6FF6', duty: '#FB8A3C', leave: '#22B573', standby: '#14B8A6' }
     },
     fire: {
-      name: '119 레드 포인트형',
-      dots: ['#E11D48', '#F59E0B', '#4F46E5', '#EF4444'],
-      colors: { day: '#F59E0B', night: '#4F46E5', duty: '#EF4444', leave: '#059669', standby: '#0891B2' }
+      name: '119 코랄레드',
+      dots: ['#F0525E', '#FB7185', '#FF8A8A', '#F59E0B'],
+      colors: { day: '#F59E0B', night: '#6366F1', duty: '#F0525E', leave: '#10B981', standby: '#06B6D4' }
     },
     pastel: {
-      name: '파스텔 소프트형',
-      dots: ['#4F7CAC', '#1D4ED8', '#6D28D9', '#C2410C'],
-      colors: { day: '#1D4ED8', night: '#6D28D9', duty: '#C2410C', leave: '#15803D', standby: '#0F766E' }
+      name: '파스텔 스카이',
+      dots: ['#5C9CE6', '#87BDF7', '#92C5F8', '#F5B04C'],
+      colors: { day: '#4A90E2', night: '#7C6FF6', duty: '#F5A64C', leave: '#22B573', standby: '#14B8A6' }
+    },
+    coral: {
+      name: '파스텔 핑크',
+      dots: ['#E86F9A', '#F49BB9', '#F6A5BF', '#8B6FE8'],
+      colors: { day: '#4A90E2', night: '#8B6FE8', duty: '#E86F9A', leave: '#2EB396', standby: '#17A9B5' }
+    },
+    peach: {
+      name: '파스텔 피치',
+      dots: ['#EE8B5E', '#F6AE87', '#F8B792', '#8B6FE8'],
+      colors: { day: '#4A90E2', night: '#8B6FE8', duty: '#EE8B5E', leave: '#2EB396', standby: '#17A9B5' }
+    },
+    mint: {
+      name: '파스텔 민트',
+      dots: ['#2EB396', '#5DD1B7', '#68D8BF', '#F5A64C'],
+      colors: { day: '#3B9BE8', night: '#7C6FF6', duty: '#F5A64C', leave: '#2EB396', standby: '#1FA6B8' }
+    },
+    lavender: {
+      name: '파스텔 라벤더',
+      dots: ['#8A74E8', '#AC9BF2', '#B5A5F5', '#F29A6A'],
+      colors: { day: '#4A90E2', night: '#8A74E8', duty: '#F29A6A', leave: '#2EB396', standby: '#17A9B5' }
     },
     classic: {
-      name: '밝게 다듬은 기존형',
-      dots: ['#2563EB', '#7C3AED', '#EA580C', '#16A34A'],
+      name: '클래식 블루',
+      dots: ['#2F6FE4', '#4D8BF5', '#5B96F7', '#EA580C'],
       colors: { day: '#2563EB', night: '#7C3AED', duty: '#EA580C', leave: '#16A34A', standby: '#0D9488' }
     }
   };
@@ -183,7 +203,7 @@
       (!d.jointOverride || d.jointOverride === 'auto') && !d.desk && !d.memo;
     if (empty) delete state.data[date];
   }
-  /* 화면 테마 적용 — <html data-theme="clean|fire|pastel|classic"> */
+  /* 화면 테마 적용 — <html data-theme="clean|fire|pastel|coral|peach|mint|lavender|classic"> */
   function applyTheme() {
     var t = state.settings.theme;
     if (THEMES.indexOf(t) < 0) t = DEFAULT_THEME;
@@ -1063,7 +1083,7 @@
     var table = s.rates[ry] || {};
     var html = '';
 
-    // 0) 화면 테마 (2×2) — 맨 위에서 한 번에 바꿀 수 있게
+    // 0) 화면 테마 (2열 × 4행) — 맨 위에서 한 번에 바꿀 수 있게
     html += '<div class="settings-block"><h3>화면 테마</h3>' +
       '<div class="theme-grid">' +
       THEMES.map(function (k) {
@@ -1525,7 +1545,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v9';
+  var APP_VERSION = 'v10';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;
