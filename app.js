@@ -456,7 +456,9 @@
       '</div>';
 
     html += '<div class="subhead">시간 계산 (분)</div><dl class="kv">' +
-      kvRow('기본근무시간', res.baseWorkMin + '분') +
+      kvRow('기본근무시간 (기준)', (res.basicWorkDays * 480) + '분 (' + res.basicWorkDays + '일 × 480분)') +
+      kvSep() +
+      kvRow('교대근무 (주·야·당)', res.baseWorkMin + '분') +
       kvRow('＋ 공동근무', '+' + res.jointMin + '분') +
       kvRow('＋ 대기·추가근무', '+' + res.extraMin + '분') +
       kvRow('− 복무·지각 차감', '−' + res.lostMin + '분', 'minus') +
@@ -467,7 +469,7 @@
       kvRow('초과근무 인정', res.overtimeMin < 0 ? ('0시간 (기준 대비 ' + deficitMin + '분 부족)') : (res.overtimeHours + '시간 (' + res.overtimeMin + '분)'), 'total') +
       kvRow('야간 인정', res.nightHours + '시간 (' + res.nightDays + '일 × 8h)') +
       '</dl>';
-    html += '<p class="rate-line">총 공제 = (기본근무 ' + res.basicWorkDays + '일 + 휴일근무 ' + res.holidayWorkDays + '일 − 연가 등 ' + fmtDays(res.leaveDays) + '일) × 480분 − 지참·외출·조퇴 등 환산분 ' + res.partialCreditMin + '분</p>';
+    html += '<p class="rate-line">기본근무시간 (기준) = 기본근무일수 ' + res.basicWorkDays + '일 × 480분(1일 8시간) · 총 공제(기준)시간 = (기본근무 ' + res.basicWorkDays + '일 + 휴일근무 ' + res.holidayWorkDays + '일 − 연가 등 ' + fmtDays(res.leaveDays) + '일) × 480분 − 지참·외출·조퇴 등 환산분 ' + res.partialCreditMin + '분</p>';
     html += '<p class="rate-line">단가 · 시간외 ' + won(res.rate.overtime) + '/h · 야간 ' + won(res.rate.night) + '/h · 휴일 ' + won(res.rate.holiday) + '/일 (' + res.rateYear + '년 ' + esc(s.rank) + ')</p>';
     html += '<p class="disclaimer">휴일근무: 휴일 09:00~18:00을 1분도 빠짐없이 근무해야 1일 인정(480분을 공제시간에 더해 초과근무와 이중 산정 방지). 1분이라도 빠지면 0일, 실제 근무분은 초과근무로 인정.<br>야간수당: 야간·당직 중 22:00~06:00을 1분도 빠짐없이 근무해야 8시간 인정.<br>실제 급여명세서와는 기관별 지침·소수점·절사 차이로 약간 다를 수 있습니다. 참고용으로만 사용하세요.</p>';
     el.innerHTML = html;
@@ -1621,7 +1623,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v14';
+  var APP_VERSION = 'v15';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;

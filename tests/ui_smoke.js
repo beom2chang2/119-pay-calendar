@@ -309,7 +309,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v14', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v15', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -1000,6 +1000,41 @@
   // 3조 1팀 1월: 당직 10일
   switchTab('center'); App.setTeam(1); App.jumpMonth(2027, 1);
   has(E('summarySection'), 'count-box duty"><div class="n">10일</div><div class="t">당직</div>', '3조 1팀 1월 당직 10일 카드');
+  switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
+
+  console.log('\n■ UI 15. v15 — 시간 계산 (분) 라벨 정리 (기본근무시간 기준 ↔ 교대근무)');
+  var sumV15 = E('summarySection')._html;
+  has(E('summarySection'), '<dt class="">기본근무시간 (기준)</dt><dd class="">9600분 (20일 × 480분)</dd>', '기본근무시간 (기준) 9600분 (20일 × 480분)');
+  has(E('summarySection'), '<dt class="">교대근무 (주·야·당)</dt><dd class="">10620분</dd>', '교대근무 (주·야·당) 10620분(당 1440 + 주 7×540 + 야 6×900)');
+  has(E('summarySection'), '<dt class="">＋ 공동근무</dt><dd class="">+420분</dd>', '＋ 공동근무 +420분');
+  has(E('summarySection'), '<dt class="">＋ 대기·추가근무</dt><dd class="">+0분</dd>', '＋ 대기·추가근무 +0분');
+  has(E('summarySection'), '<dt class="minus">− 복무·지각 차감</dt><dd class="minus">−0분</dd>', '− 복무·지각 차감 −0분');
+  has(E('summarySection'), '<dt class="strong">총 실근무시간</dt><dd class="strong">11040분</dd>', '총 실근무시간 11040분 유지');
+  has(E('summarySection'), '<dt class="strong">총 공제(기준)시간</dt><dd class="strong">11040분</dd>', '총 공제(기준)시간 11040분((20+3일) × 480분) 유지');
+  has(E('summarySection'), '<dt class="total">초과근무 인정</dt><dd class="total">0시간 (0분)</dd>', '초과근무 인정 줄 그대로');
+  has(E('summarySection'), '<dt class="">야간 인정</dt><dd class="">56시간 (7일 × 8h)</dd>', '야간 인정 줄 그대로');
+  hasNot(E('summarySection'), '<dt class="">기본근무시간</dt>', '옛 기본근무시간 라벨(교대배치 합계) 제거');
+  ok(sumV15.indexOf('기본근무시간 (기준)') < sumV15.indexOf('교대근무 (주·야·당)'), '기본근무시간 (기준) 줄이 교대근무 줄보다 위');
+  ok(sumV15.indexOf('교대근무 (주·야·당)') < sumV15.indexOf('10620분'), '10620분은 교대근무 (주·야·당) 줄에 표시');
+  ok(sumV15.indexOf('교대근무 (주·야·당)') < sumV15.indexOf('총 실근무시간') && sumV15.indexOf('총 실근무시간') < sumV15.indexOf('총 공제(기준)시간') && sumV15.indexOf('총 공제(기준)시간') < sumV15.indexOf('초과근무 인정') && sumV15.indexOf('초과근무 인정') < sumV15.indexOf('야간 인정'), '시간 계산 (분) 줄 순서: 기준 → 교대근무 → 총 실근무·총 공제 → 초과·야간');
+  has(E('summarySection'), '기본근무시간 (기준) = 기본근무일수 20일 × 480분(1일 8시간)', '설명 줄: 기본근무시간 (기준)');
+  has(E('summarySection'), '총 공제(기준)시간 = (기본근무 20일 + 휴일근무 3일 − 연가 등 0일) × 480분 − 지참·외출·조퇴 등 환산분 0분', '설명 줄: 총 공제(기준)시간');
+  hasNot(E('summarySection'), '총 공제 = (', '옛 “총 공제 =” 설명 줄 제거');
+  // 2027년 4월 4조 3팀: 기준 22일 × 480 = 10560분, 교대근무 10080분 — 계산 수치는 그대로
+  App.setTeam(3); App.jumpMonth(2027, 4);
+  has(E('summarySection'), '<dt class="">기본근무시간 (기준)</dt><dd class="">10560분 (22일 × 480분)</dd>', '4월 3팀 기본근무시간 (기준) 10560분 (22일 × 480분)');
+  has(E('summarySection'), '<dt class="">교대근무 (주·야·당)</dt><dd class="">10080분</dd>', '4월 3팀 교대근무 10080분');
+  has(E('summarySection'), '<dt class="strong">총 실근무시간</dt><dd class="strong">10500분</dd>', '4월 3팀 총 실근무시간 10500분 유지');
+  has(E('summarySection'), '<dt class="strong">총 공제(기준)시간</dt><dd class="strong">11520분</dd>', '4월 3팀 총 공제(기준)시간 11520분 유지');
+  has(E('summarySection'), '<dt class="total">초과근무 인정</dt><dd class="total">0시간 (기준 대비 1020분 부족)</dd>', '4월 3팀 초과근무 인정 줄 그대로');
+  // 3조 1팀 1월: 기준 9600분 · 교대근무 14400분 · 총 실근무 14700분 · 총 공제 11520분 · 초과 53시간
+  switchTab('center'); App.setTeam(1); App.jumpMonth(2027, 1);
+  has(E('summarySection'), '<dt class="">기본근무시간 (기준)</dt><dd class="">9600분 (20일 × 480분)</dd>', '3조 1팀 기본근무시간 (기준) 9600분');
+  has(E('summarySection'), '<dt class="">교대근무 (주·야·당)</dt><dd class="">14400분</dd>', '3조 1팀 교대근무 14400분');
+  has(E('summarySection'), '<dt class="strong">총 공제(기준)시간</dt><dd class="strong">11520분</dd>', '3조 1팀 총 공제(기준)시간 11520분((20+4일) × 480분)');
+  has(E('summarySection'), '<dt class="total">초과근무 인정</dt><dd class="total">53시간 (3180분)</dd>', '3조 1팀 초과근무 인정 53시간 유지');
+  has(E('summarySection'), '<dt class="">야간 인정</dt><dd class="">80시간 (10일 × 8h)</dd>', '3조 1팀 야간 인정 80시간 유지');
+  // 화면 복귀 — 4조 1팀 2027년 1월
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
 
   console.log('\n================================================');
