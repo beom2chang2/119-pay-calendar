@@ -164,7 +164,12 @@ ul { margin: 0; padding: 0; list-style: none; }
 .badge.shift-야 { background: var(--c-night); }
 .badge.shift-당 { background: var(--c-duty); }
 .badge.shift-비, .badge.shift-휴, .badge.shift-미 { background: var(--muted); }
-.cal-cell .cp { font-size: 9.5px; color: var(--muted); font-weight: 600; line-height: 1.2; white-space: nowrap; }
+/* 비번·휴무일에도 근무 배지와 똑같은 높이의 빈 자리를 차지해 아래 팀 표시가 일렬로 정렬됩니다 */
+.badge.shift-empty { background: transparent; visibility: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.cal-cell .cp {
+  display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 9.5px; color: var(--muted); font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums;
+}
 .mini {
   display: inline-block; font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 4px; line-height: 1.5;
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;

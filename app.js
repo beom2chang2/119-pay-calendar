@@ -282,8 +282,12 @@
         (d.holidayLabel ? '<span class="hol">' + esc(d.holidayLabel) + '</span>' : '') + '</span>';
 
       if (mode !== 'desk') {
+        // 근무 배지 자리를 매일 똑같이 잡아서, 그 아래 상대 팀 표시(.cp)가
+        // 비번·휴무일에도 위로 튀지 않고 한 주 내내 같은 높이에 일렬로 놓이게 합니다.
         if (d.shift === '주' || d.shift === '야' || d.shift === '당') {
           inner += '<span class="badge shift-' + d.shift + '">' + C.SHIFT_LABELS[d.shift] + '</span>';
+        } else {
+          inner += '<span class="badge shift-empty" aria-hidden="true">&nbsp;</span>';
         }
         var cp = C.getCounterpart(d.date, mode, schedOf());
         if (cp.type === 'center') inner += '<span class="cp">센' + cp.centerTeam + '팀</span>';
