@@ -309,7 +309,7 @@
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
   has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v22', '설정에 앱 버전 표시');
+  has(E('modalBody'), '버전 v23', '설정에 앱 버전 표시');
   has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
   has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
   has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
@@ -1507,7 +1507,7 @@
   has(E('modalBody'), '연차 · 공동근무', 'v20 ④ 연차·공동근무');
   has(E('modalBody'), '내보내기 · 백업', 'v20 ⑤ 내보내기·백업');
   has(E('modalBody'), '앱 버전', 'v20 ⑤ 앱 버전');
-  has(E('modalBody'), '버전 v22', 'v20 ⑤ 버전 v20');
+  has(E('modalBody'), '버전 v23', 'v20 ⑤ 버전 v20');
   has(E('modalBody'), '데이터 초기화', 'v20 ⑤ 데이터 초기화');
   // 그룹 펼침 상태 저장 — openSettingsGroup('look') 후에도 ① 은 그대로, ② 열림
   App.openSettingsGroup('look');
@@ -1764,6 +1764,66 @@
   ok(E('monthLabel').textContent === '2027년 1월', 'v22 요약 오른쪽 스와이프(+60 경계) → 이전 달 2027년 1월');
   has(E('summarySection'), 'id="sumMonthLabel">2027년 1월</span>', 'v22 요약 스와이프 후 요약 라벨 2027년 1월 복귀');
   App.jumpMonth(2027, 1);
+
+  console.log('\n■ UI 22. v23 — 시간 계산 접힘 아코디언(<details class="calc-help calc-time">)');
+  function calcTimeBlock(html) {
+    var st = html.indexOf('<details class="calc-help calc-time">');
+    if (st < 0) return '';
+    var en = html.indexOf('</details>', st);
+    return en > st ? html.slice(st, en + 10) : '';
+  }
+  function dtLabels(block) {
+    var out = [], re = /<dt class="[^"]*">([^<]*)<\/dt>/g, m;
+    while ((m = re.exec(block))) out.push(m[1]);
+    return out;
+  }
+  var TIME_LABELS_SHIFT = ['기본근무시간 (기준)', '교대근무 (주·야·당)', '＋ 공동근무', '＋ 대기·추가근무', '− 복무·지각 차감', '총 실근무시간', '총 공제(기준)시간', '초과근무 인정', '야간 인정'];
+  var TIME_LABELS_DESK = ['출근 기록', '월 초과근무 합계', '지급시간', '시간당 단가 (시간외)'];
+  var v23blocks = { office: '', center: '', desk: '' };
+  ['office', 'center', 'desk'].forEach(function (m) {
+    var mn = m === 'office' ? '4조' : (m === 'center' ? '3조' : '내근');
+    switchTab(m);
+    App.jumpMonth(2027, 1);
+    var sum = E('summarySection')._html;
+    var expect = m === 'desk' ? TIME_LABELS_DESK : TIME_LABELS_SHIFT;
+    has(E('summarySection'), '<details class="calc-help calc-time"><summary>시간 계산 보기</summary><div class="calc-help-body"><dl class="kv">', 'v23 ' + mn + ' 시간 계산 아코디언 마크업(시간 계산 보기)');
+    hasNot(E('summarySection'), '<details class="calc-help calc-time" open', 'v23 ' + mn + ' 시간 계산 아코디언 기본 접힘(open 없음)');
+    hasNot(E('summarySection'), '<details open', 'v23 ' + mn + ' 요약에 펼쳐진 details 없음');
+    hasNot(E('summarySection'), '<details class="calc-help main-open', 'v23 ' + mn + ' 열린 details 없음');
+    hasNot(E('summarySection'), '<div class="subhead">시간 계산</div>', 'v23 ' + mn + ' 옛 시간 계산 소제목 제거(아코디언 요약으로 대체)');
+    ok(sum.split('<details class="calc-help calc-time">').length - 1 === 1, 'v23 ' + mn + ' 시간 계산 아코디언은 1개');
+    var blk = calcTimeBlock(sum);
+    v23blocks[m] = blk;
+    has(blk, '</dl></div></details>', 'v23 ' + mn + ' 시간 계산 표가 calc-help-body 안에서 닫힘');
+    var labels = dtLabels(blk);
+    ok(JSON.stringify(labels) === JSON.stringify(expect), 'v23 ' + mn + ' 시간 계산 항목 ' + expect.length + '개 라벨·순서 그대로 (' + labels.join(' / ') + ')');
+    ok((sum.match(/<dt /g) || []).length === expect.length, 'v23 ' + mn + ' 모든 시간 계산 항목이 아코디언 안에만 존재(밖에 남은 항목 0개)');
+    ok((blk.match(/<dd /g) || []).length === expect.length, 'v23 ' + mn + ' 모든 값 쌍(dd)도 아코디언 안에 존재');
+    ok(blk.split('<div class="sep"></div>').length - 1 === (m === 'desk' ? 0 : 3), 'v23 ' + mn + ' 구분선 수 그대로 (' + (m === 'desk' ? 0 : 3) + '개)');
+    ok((sum.match(/<dl class="kv">/g) || []).length === 1, 'v23 ' + mn + ' 요약의 kv 표는 시간 계산 아코디언 하나뿐');
+    var tStart = sum.indexOf('<details class="calc-help calc-time">');
+    var hStart = sum.indexOf('<details class="calc-help"><summary>계산 기준 · 안내 보기</summary>');
+    ok(tStart >= 0 && hStart > tStart, 'v23 ' + mn + ' 시간 계산 아코디언이 계산 기준 아코디언보다 앞');
+    ok(sum.slice(tStart + 10).indexOf('<details class="calc-help calc-time">') < 0, 'v23 ' + mn + ' 시간 계산 아코디언 중복 없음');
+    ok(blk.indexOf('hidden') < 0 && blk.indexOf('display: none') < 0, 'v23 ' + mn + ' 아코디언 본문에 숨김 표시 없음(펼치면 모든 항목 노출)');
+  });
+  // 4조 1팀 2027년 1월 — 접힌 아코디언 안에 들어간 숫자·값 그대로
+  has(v23blocks.office, '<dt class="">기본근무시간 (기준)</dt><dd class="">160시간 (20일 × 480분)</dd>', 'v23 4조 1팀 기본근무시간 (기준) 값 보존');
+  has(v23blocks.office, '<dt class="">교대근무 (주·야·당)</dt><dd class="">177시간 (10,620분)</dd>', 'v23 4조 1팀 교대근무 값 보존');
+  has(v23blocks.office, '<dt class="strong">총 실근무시간</dt><dd class="strong">184시간 (11,040분)</dd>', 'v23 4조 1팀 총 실근무시간 값 보존');
+  has(v23blocks.office, '<dt class="total">초과근무 인정</dt><dd class="total">0시간 (0분)</dd>', 'v23 4조 1팀 초과근무 인정 0시간 보존');
+  has(v23blocks.office, '<dt class="">야간 인정</dt><dd class="">56시간 (7일 × 8h)</dd>', 'v23 4조 1팀 야간 인정 56시간 보존');
+  // 3조 1팀 2027년 1월
+  has(v23blocks.center, '<dt class="">교대근무 (주·야·당)</dt><dd class="">240시간 (14,400분)</dd>', 'v23 3조 1팀 교대근무 240시간 보존');
+  has(v23blocks.center, '<dt class="strong">총 공제(기준)시간</dt><dd class="strong">192시간 (11,520분)</dd>', 'v23 3조 1팀 총 공제(기준)시간 보존');
+  has(v23blocks.center, '<dt class="total">초과근무 인정</dt><dd class="total">53시간 (3,180분)</dd>', 'v23 3조 1팀 초과근무 인정 보존');
+  // 내근 — 출근 기록 0일·지급시간 10시간·시간당 단가
+  has(v23blocks.desk, '<dt class="">출근 기록</dt><dd class="">0일</dd>', 'v23 내근 출근 기록 값 보존');
+  has(v23blocks.desk, '<dt class="strong">지급시간</dt><dd class="strong">10시간</dd>', 'v23 내근 지급시간 10시간 보존');
+  has(v23blocks.desk, '<dt class="">시간당 단가 (시간외)</dt><dd class="">', 'v23 내근 시간당 단가 값 보존');
+  ok(v23blocks.desk.indexOf('<dl class="kv">') === 0 || v23blocks.desk.indexOf('<dl class="kv">') > 0, 'v23 내근 kv 표가 아코디언 안에 위치');
+  // 화면 복귀 — 4조 1팀 2027년 1월
+  switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
 
   console.log('\n================================================');
   console.log('UI 통과 ' + passed + '건' + (failed ? ', 실패 ' + failed + '건' : ''));

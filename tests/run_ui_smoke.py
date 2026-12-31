@@ -44,8 +44,8 @@ def static_checks():
     css = read("styles.css")
     calc = read("calc.js")
 
-    ok("CACHE_NAME = 'pay119-v22'" in sw, "sw.js 캐시 이름 pay119-v22")
-    ok("pay119-v18" not in sw and "pay119-v19" not in sw and "pay119-v20" not in sw and "pay119-v21" not in sw, "sw.js에 예전 캐시 이름 잔재 없음")
+    ok("CACHE_NAME = 'pay119-v23'" in sw, "sw.js 캐시 이름 pay119-v23")
+    ok("pay119-v18" not in sw and "pay119-v19" not in sw and "pay119-v20" not in sw and "pay119-v21" not in sw and "pay119-v22" not in sw, "sw.js에 예전 캐시 이름 잔재 없음")
     ok("cache: 'no-store'" in sw, "sw.js 네트워크 요청 no-store(네트워크 우선)")
     ok("ignoreSearch: true" in sw, "sw.js 캐시 찾을 때 ?v= 쿼리 무시")
     ok("self.skipWaiting()" in sw, "sw.js install에서 skipWaiting")
@@ -54,10 +54,10 @@ def static_checks():
     ok("req.mode === 'navigate'" in sw, "sw.js 페이지 이동 요청 처리")
     ok("self.addEventListener('message'" in sw, "sw.js 페이지 메시지(SKIP_WAITING) 처리")
 
-    ok('href="styles.css?v=22"' in html, "index.html styles.css?v=22")
-    ok('src="calc.js?v=22"' in html, "index.html calc.js?v=22")
-    ok('src="app.js?v=22"' in html, "index.html app.js?v=22")
-    ok('?v=18' not in html and '?v=19' not in html and '?v=20' not in html and '?v=21' not in html, "index.html에 ?v=18·19·20·21 잔재 없음")
+    ok('href="styles.css?v=23"' in html, "index.html styles.css?v=23")
+    ok('src="calc.js?v=23"' in html, "index.html calc.js?v=23")
+    ok('src="app.js?v=23"' in html, "index.html app.js?v=23")
+    ok('?v=18' not in html and '?v=19' not in html and '?v=20' not in html and '?v=21' not in html and '?v=22' not in html, "index.html에 ?v=18~22 잔재 없음")
     ok('data-theme="charcoal"' in html, "index.html <html data-theme=charcoal>(첫 화면 기본 다크)")
     ok('<meta name="theme-color" content="#101318">' in html, "index.html theme-color = 미드나잇 차콜 배경")
     ok('class="brand-icon"' in html and '<h1>119근무수당</h1>' in html, "index.html 앱 아이콘·앱 이름(119근무수당) 유지")
@@ -65,7 +65,7 @@ def static_checks():
     ok("updateViaCache: 'none'" in app, "app.js updateViaCache: 'none'")
     ok("'controllerchange'" in app, "app.js controllerchange 자동 새로고침")
     ok("'visibilitychange'" in app, "app.js 화면 복귀 시 업데이트 확인")
-    ok("APP_VERSION = 'v22'" in app, "app.js 버전 v22 표시")
+    ok("APP_VERSION = 'v23'" in app, "app.js 버전 v23 표시")
     ok("swReloading" in app, "app.js 이중 새로고침 방지 플래그(swReloading)")
 
     # v13 — 모드 탭 이름 4조 / 3조 / 내근, 4조 근무형태(주야비휴·당비비비)
@@ -357,7 +357,7 @@ def static_checks():
     ok(app.count('<details class="calc-help"><summary>계산 기준 · 안내 보기</summary>') == 2, "app.js 계산 기준 아코디언 2곳(교대 모드·내근 모드)")
     ok('<details class="calc-help"><summary>연가 차감 기준 보기</summary><div class="calc-help-body">' in app, "app.js 연가 차감 기준 아코디언 마크업")
     ok('<details class="calc-help" open' not in app and '<details class="calc-help open' not in app and '<details class="calc-help" OPEN' not in app, "app.js calc-help는 기본 접힘(open 속성 없음)")
-    ok(app.count('class="calc-help-body"') == 3, "app.js calc-help-body 3곳(교대·내근·연가)")
+    ok(app.count('class="calc-help-body"') == 5, "app.js calc-help-body 5곳(시간 계산 2·계산 기준 2·연가 1)")
     ok('기본근무시간 (기준) = 기본근무일수 ' in app and '총 공제(기준)시간 = (기본근무 ' in app, "app.js 시간 계산 설명 줄 아코디언 안에 보존")
     ok('단가 · 시간외 ' in app and '/h · 야간 ' in app and '/h · 휴일 ' in app and '/일 (' in app, "app.js 단가 줄 아코디언 안에 보존")
     ok('휴일근무: 휴일 09:00~18:00을 1분도 빠짐없이 근무해야 1일 인정' in app and '야간수당: 야간·당직 중 22:00~06:00을 1분도 빠짐없이 근무해야 8시간 인정' in app and '참고용으로만 사용하세요' in app, "app.js 교대 모드 면책 안내 아코디언 안에 보존")
@@ -403,7 +403,7 @@ def static_checks():
     ok(".mo-row .mo-btn:disabled { opacity: .32; cursor: default; }" in css, "styles.css 비활성 버튼 표시")
 
     # ---------- v20: 사용성(UI/UX) 개선 ----------
-    ok("pay119-v22" in sw, "v22 sw 캐시 이름 pay119-v22")
+    ok("pay119-v23" in sw, "v23 sw 캐시 이름 pay119-v23")
     ok('interactive-widget=resizes-content' in html, "v20 index.html viewport interactive-widget(키보드 대응)")
     ok('id="onboardBanner"' in html and 'id="quickStrip"' in html and 'id="toolbarMeta"' in html and 'id="transitionGuide"' in html, "v20 index.html 새 영역(첫 사용 안내·3칸 카드·팀·계급·전환 안내)")
     ok("[hidden] { display: none !important; }" in css, "v20 styles.css hidden 속성 강제 숨김")
@@ -474,6 +474,39 @@ def static_checks():
     ok(".calendar-panel, #summarySection { touch-action: pan-y; }" in css, "v22 styles.css touch-action: pan-y")
     ok("@keyframes monthSlideNext" in css and "@keyframes monthSlidePrev" in css and ".month-anim-next { animation: monthSlideNext .18s ease-out; }" in css and ".month-anim-prev { animation: monthSlidePrev .18s ease-out; }" in css, "v22 styles.css 방향성 슬라이드 애니메이션(180ms)")
     ok("@media (prefers-reduced-motion: reduce) {\n  .month-anim-next, .month-anim-prev { animation: none; }" in css, "v22 styles.css 모션 최소화 설정 존중")
+
+    # ---------- v23: 시간 계산 접힘 아코디언 · 노란 화살표 ----------
+    ok(app.count('<details class="calc-help calc-time"><summary>시간 계산 보기</summary><div class="calc-help-body"><dl class="kv">') == 2, "v23 app.js 시간 계산 아코디언 마크업 2곳(교대·내근)")
+    ok(app.count('</dl></div></details>') == 2, "v23 app.js 시간 계산 표 닫힘 2곳(dl→calc-help-body→details)")
+    ok('<div class="subhead">시간 계산</div>' not in app, "v23 app.js 옛 시간 계산 소제목 제거(아코디언 요약으로 대체)")
+    ok('<details class="calc-help calc-time" open' not in app and '<details class="calc-help calc-time open' not in app, "v23 app.js 시간 계산 아코디언 기본 접힘(open 없음)")
+    ok(app.count("'<details class=\"calc-help calc-time\"><summary>시간 계산 보기</summary>") == 2, "v23 app.js calc-time 아코디언 2곳(교대·내근)")
+    ok(app.count('<summary>시간 계산 보기</summary>') == 2, "v23 app.js 시간 계산 보기 요약 문구 2곳")
+    ok("kvRow('기본근무시간 (기준)'" in app and "kvRow('야간 인정'" in app, "v23 시간 계산 항목(kvRow) 줄들은 그대로 보존")
+    ok("kvRow('출근 기록', d.workDays + '일')" in app and "kvRow('지급시간', d.paidHours + '시간', 'strong')" in app and "kvRow('시간당 단가 (시간외)', won(d.hourlyRate))" in app, "v23 내근 시간 계산 항목(kvRow) 줄들은 그대로 보존")
+    ok("--help-arrow: #FACC15;" in root_block, "v23 :root --help-arrow 다크 노랑 #FACC15")
+    ok("--help-arrow: #FACC15;" in theme_blocks["charcoal"], "v23 charcoal --help-arrow #FACC15")
+    ok("--help-arrow: #FACC15;" in theme_blocks["forest"], "v23 forest --help-arrow #FACC15")
+    ok("--help-arrow: #B87D00;" in theme_blocks["ivory"], "v23 ivory --help-arrow 라이트 골드노랑 #B87D00")
+    ok("--help-arrow: #B87D00;" in theme_blocks["white"], "v23 white --help-arrow 라이트 골드노랑 #B87D00")
+    m_arr = re.search(r"\.calc-help summary::after \{([^}]*)\}", css)
+    arr_rule = m_arr.group(1) if m_arr else ""
+    ok("content: '▾'" in arr_rule and "color: var(--help-arrow)" in arr_rule, "v23 .calc-help summary::after 화살표 색 var(--help-arrow)")
+    ok("font-size: 15px" in arr_rule and "font-weight: 900" in arr_rule, "v23 화살표 크기 15px·굵기 900(잘 보이게)")
+    ok("var(--muted)" not in arr_rule, "v23 화살표 색은 더 이상 --muted 아님")
+    ok(".calc-help[open] summary::after { transform: rotate(180deg); }" in css, "v23 펼침 회전(rotate 180deg) 유지")
+    ok("@media (prefers-reduced-motion: reduce) { .calc-help summary::after { transition: none; } }" in css, "v23 prefers-reduced-motion 처리 유지")
+    ok(".calc-help .calc-help-body > .kv { margin: 0; padding: 0; border: 0; background: transparent; }" in css, "v23 아코디언 안쪽 .kv 이중 배경·테두리·여백 제거")
+    m_sgc = re.search(r"\.sg-chev \{([^}]*)\}", css)
+    sgc_rule = m_sgc.group(1) if m_sgc else ""
+    ok("color: var(--help-arrow)" in sgc_rule and "font-size: 15px" in sgc_rule and "font-weight: 900" in sgc_rule, "v23 설정 5개 그룹 화살표(.sg-chev)도 같은 노란색·15px·900")
+    ok(".settings-group[open] > summary.sg-sum .sg-chev { transform: rotate(180deg); }" in css, "v23 설정 그룹 펼침 회전 유지")
+    ok(".settings-group { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); overflow: hidden; }" in css, "v23 설정 그룹 테두리·배경 유지(bg #F4F1EC·#F4F6F9 기준 대비 검증)")
+    ok(".calc-help {\n  margin-top: 10px; border: 1px solid var(--border); border-radius: 12px;\n  background: var(--surface-2); color: var(--muted);\n}" in css, "v23 calc-help 배경 --surface-2 유지(대비 검증 기준)")
+    arrow_bg = {"charcoal": "#222833", "forest": "#23312B", "ivory": "#F4F1EC", "white": "#F4F6F9"}
+    arrow_fg = {"charcoal": "#FACC15", "forest": "#FACC15", "ivory": "#B87D00", "white": "#B87D00"}
+    for name in ("charcoal", "forest", "ivory", "white"):
+        ok(_contrast(arrow_fg[name], arrow_bg[name]) >= 3.0, "v23 %s 노란 화살표 대비 ≥ 3:1 (%.2f)" % (name, _contrast(arrow_fg[name], arrow_bg[name])))
     print("\n■ 정적 점검(서비스 워커·버전 표기·v18 테마/CSS)")
     if failures:
         for f in failures:

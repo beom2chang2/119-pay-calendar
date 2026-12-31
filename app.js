@@ -595,12 +595,13 @@
       html += '<div class="sec-title"><h2>' + view.month + '월 예상 지급액</h2><small>' + res.rateYear + '년 · ' + esc(s.rank) + '</small></div>';
       html += '<div class="hero"><div class="label">내근 초과근무 예상 지급액</div><div class="amount">' + won(d.estimatedPay) + '</div><div class="sub">' + view.year + '년 ' + view.month + '월 · 참고용</div>' +
         (isProvisionalRateYear(res.rateYear) ? '<div class="hero-prov"><span class="prov-tag">' + PROV_LABEL + '</span><span class="hero-prov-note">' + res.rateYear + '년 단가는 잠정 적용 중입니다</span></div>' : '') + '</div>';
-      html += '<dl class="kv">' +
+      // v23 — 시간 계산 표는 설명 아코디언과 같은 <details class="calc-help calc-time">로 감싸 기본 접힘으로 둡니다.
+      html += '<details class="calc-help calc-time"><summary>시간 계산 보기</summary><div class="calc-help-body"><dl class="kv">' +
         kvRow('출근 기록', d.workDays + '일') +
         kvRow('월 초과근무 합계', C.minutesToText(d.totalOvertimeMin)) +
         kvRow('지급시간', d.paidHours + '시간', 'strong') +
         kvRow('시간당 단가 (시간외)', won(d.hourlyRate)) +
-        '</dl>';
+        '</dl></div></details>';
       html += '<details class="calc-help"><summary>계산 기준 · 안내 보기</summary><div class="calc-help-body">' +
         '<p class="disclaimer">지급시간 = 정액 10시간 + MIN(45시간, FLOOR(월 초과근무 분 ÷ 60))<br>초과근무 = MAX(0, MIN(퇴근, 09:00) − 출근) + MAX(0, 퇴근 − MAX(출근, 18:00)) − 공제분<br>실제 급여명세서와는 기관별 지침·반올림·절사 차이로 약간 다를 수 있습니다. 참고용으로만 사용하세요.</p>' +
         '</div></details>';
@@ -635,7 +636,8 @@
       '<div class="count-box holiday"><div class="n">' + res.holidayWorkDays + '일</div><div class="t"><i class="cs" style="background:' + esc(shiftBg('duty')) + '"></i>휴일근무</div></div>' +
       '</div>';
 
-    html += '<div class="subhead">시간 계산</div><dl class="kv">' +
+    // v23 — 시간 계산 표를 설명 아코디언과 같은 <details class="calc-help calc-time">로 감싸 기본 접힘으로 둡니다.
+    html += '<details class="calc-help calc-time"><summary>시간 계산 보기</summary><div class="calc-help-body"><dl class="kv">' +
       kvRow('기본근무시간 (기준)', fmtMin(res.basicWorkDays * 480) + ' (' + res.basicWorkDays + '일 × 480분)') +
       kvSep() +
       kvRow('교대근무 (주·야·당)', fmtMinBoth(res.baseWorkMin)) +
@@ -648,7 +650,7 @@
       kvSep() +
       kvRow('초과근무 인정', res.overtimeMin < 0 ? ('0시간 (기준 대비 ' + fmtMin(deficitMin) + ' 부족)') : (res.overtimeHours + '시간 (' + comma(res.overtimeMin) + '분)'), 'total') +
       kvRow('야간 인정', res.nightHours + '시간 (' + res.nightDays + '일 × 8h)') +
-      '</dl>';
+      '</dl></div></details>';
     html += '<details class="calc-help"><summary>계산 기준 · 안내 보기</summary><div class="calc-help-body">' +
       '<p class="rate-line">기본근무시간 (기준) = 기본근무일수 ' + res.basicWorkDays + '일 × 480분(1일 8시간) · 총 공제(기준)시간 = (기본근무 ' + res.basicWorkDays + '일 + 휴일근무 ' + res.holidayWorkDays + '일 − 연가 등 ' + fmtDays(res.leaveDays) + '일) × 480분 − 지참·외출·조퇴 등 환산분 ' + res.partialCreditMin + '분</p>' +
       '<p class="rate-line">단가 · 시간외 ' + won(res.rate.overtime) + '/h · 야간 ' + won(res.rate.night) + '/h · 휴일 ' + won(res.rate.holiday) + '/일 (' + res.rateYear + '년 ' + esc(s.rank) + ')</p>' +
@@ -2392,7 +2394,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v22';
+  var APP_VERSION = 'v23';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;
