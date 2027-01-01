@@ -164,8 +164,10 @@
     } catch (e) { return d; }
   }
 
-  /* v20 — 설정 화면은 5개 접이식 그룹(① 내 정보 … ⑤ 데이터 관리)으로 나눕니다.
-     펼침 상태는 이 변수에 기억해 저장·재그리기(re-render) 뒤에도 유지합니다. */
+  /* v20 — 설정 화면은 5개 그룹(① 내 정보 … ⑤ 데이터 관리)으로 나눕니다.
+     v24 — 접이식 <details> 아코디언을 없애고, 설정 메인 메뉴에서 그룹을 골라
+     그 그룹만 보여 주는 전용 상세 화면으로 들어갔다가 뒤로 가기로 돌아오는 구조입니다.
+     settingsView: null이면 설정 메인, 값이 있으면 그 그룹의 상세 화면입니다. */
   var SETTINGS_GROUPS = [
     ['info', '①', '내 정보', '계급 · 소속 근무팀'],
     ['look', '②', '화면 꾸미기', '테마 · 색상 · 표시 방식'],
@@ -173,7 +175,9 @@
     ['pay', '④', '수당·연가', '연도별 단가 · 연가 기준 · 공동근무'],
     ['data', '⑤', '데이터 관리', '백업 · 복원 · 내보내기 · 버전']
   ];
-  var settingsGroupOpen = { info: true, look: false, work: false, pay: false, data: false };
+  /* 설정 상세 화면 키 별칭 — 'sched'는 'work'(③ 근무 기준)의 다른 이름입니다. */
+  var SETTINGS_KEY_ALIAS = { info: 'info', look: 'look', work: 'work', sched: 'work', pay: 'pay', data: 'data' };
+  var settingsView = null;
   /* v20 — 처음 사용하는 분(저장값 없음)에게만 보이는 안내 배너. 닫으면 이 키로 기억합니다. */
   var ONBOARD_KEY = 'pay119.onboard';
   var firstVisit = false;
@@ -337,13 +341,99 @@
    * 모달
    * ------------------------------------------------------------------ */
   function modalEl() { return $('modal'); }
+  /* 지금 모달이 설정 전용 화면인지 여부 — dialog 에 .settings-sheet 가 붙어 있을 때만 true */
+  function isSettingsSheet() {
+    var m = modalEl();
+    return !!(m && m.classList && m.classList.contains('settings-sheet'));
+  }
   function openModal(title) {
     $('modalTitle').textContent = title;
     var m = modalEl();
+    /* 일반 모달을 열 때 설정 전용 클래스·스크롤 잠금이 남아 있으면 정리합니다. */
+    if (isSettingsSheet()) deactivateSettingsSheet();
+    var back = $('modalBack'); if (back) back.hidden = true;
     if (!m.open) { try { m.showModal(); } catch (e) { m.setAttribute('open', ''); } }
     $('modalBody').scrollTop = 0;
   }
-  function closeModal() { var m = modalEl(); if (m.open) m.close(); }
+  function closeModal() {
+    var m = modalEl();
+    /* 설정 화면을 닫을 때는 전용 클래스·스크롤 잠금을 바로 풀고 저장해 둔 달력 스크롤 위치로 돌아갑니다.
+       (ESC·백드롭 클릭으로 dialog 가 직접 닫히는 경우는 아래 'close' 이벤트에서도 같은 정리를 합니다) */
+    deactivateSettingsSheet();
+    if (m.open) m.close();
+  }
+
+  /* ------------------------------------------------------------------ *
+   * v24 — 설정 전용 화면: 달력 스크롤 잠금 · 헤더 전환 · 화면 이동
+   * ------------------------------------------------------------------ */
+  var pageScrollLock = { on: false, y: 0 };
+
+  /* 설정 모달이 열려 있는 동안 뒤쪽 달력(document)이 스크롤되지 않게 잠급니다.
+     iOS Safari 는 overflow:hidden 만으로는 뒤 페이지가 밀려 스크롤되므로 body 를 fixed 로 고정하고
+     top 에 현재 scrollY 를 넣어 화면이 튀지 않게 합니다. */
+  function lockPageScroll() {
+    if (pageScrollLock.on) return;
+    var de = document.documentElement, body = document.body;
+    if (!de || !body) return;
+    pageScrollLock.on = true;
+    pageScrollLock.y = (+window.pageYOffset || +de.scrollTop || +body.scrollTop || 0);
+    if (de.classList) de.classList.add('scroll-lock');
+    if (body.classList) body.classList.add('scroll-lock');
+    try {
+      body.style.position = 'fixed';
+      body.style.top = (-pageScrollLock.y) + 'px';
+      body.style.left = '0';
+      body.style.right = '0';
+      body.style.width = '100%';
+    } catch (e) { }
+  }
+
+  /* 잠금 해제 + 설정을 열기 전의 달력 스크롤 위치(scrollY) 복원 */
+  function unlockPageScroll() {
+    if (!pageScrollLock.on) return;
+    pageScrollLock.on = false;
+    var de = document.documentElement, body = document.body;
+    var y = pageScrollLock.y || 0;
+    pageScrollLock.y = 0;
+    if (de && de.classList) de.classList.remove('scroll-lock');
+    if (body && body.classList) body.classList.remove('scroll-lock');
+    try {
+      body.style.position = ''; body.style.top = ''; body.style.left = ''; body.style.right = ''; body.style.width = '';
+    } catch (e) { }
+    try { if (typeof window.scrollTo === 'function') window.scrollTo(0, y); } catch (e) { }
+  }
+
+  function activateSettingsSheet() {
+    var m = modalEl();
+    if (m && m.classList) m.classList.add('settings-sheet');
+    var b = $('modalBody');
+    if (b && b.classList) b.classList.add('settings-body');
+    lockPageScroll();
+  }
+
+  /* 설정 전용 클래스와 스크롤 잠금을 모두 정리합니다. 여러 번 불려도 안전합니다. */
+  function deactivateSettingsSheet() {
+    var m = modalEl();
+    if (m && m.classList) m.classList.remove('settings-sheet');
+    var b = $('modalBody');
+    if (b && b.classList) b.classList.remove('settings-body');
+    var back = $('modalBack'); if (back) back.hidden = true;
+    settingsView = null;
+    unlockPageScroll();
+  }
+
+  function settingsGroupRow(key) {
+    for (var i = 0; i < SETTINGS_GROUPS.length; i++) if (SETTINGS_GROUPS[i][0] === key) return SETTINGS_GROUPS[i];
+    return null;
+  }
+  function normalizeSettingsKey(key) {
+    if (!Object.prototype.hasOwnProperty.call(SETTINGS_KEY_ALIAS, key)) return null;
+    return SETTINGS_KEY_ALIAS[key];
+  }
+  function settingsScrollTop() {
+    var b = $('modalBody');
+    if (b) { try { b.scrollTop = 0; } catch (e) { } }
+  }
 
   /* ------------------------------------------------------------------ *
    * 인앱 확인 대화상자
@@ -1509,18 +1599,42 @@
   }
 
   /* ------------------------------------------------------------------ *
-   * 설정 모달
+   * 설정 모달 (v24 — 접이식 그룹 제거 · 메인 메뉴 + 전용 상세 화면)
    * ------------------------------------------------------------------ */
-  /* v20 — 설정 그룹 하나를 <details> 접이식 블록으로 감쌉니다. 펼침 상태는 settingsGroupOpen에 저장돼
-     다시 그려도 유지됩니다. */
-  function settingsGroupHtml(key, bodyHtml) {
-    var g = null;
-    SETTINGS_GROUPS.forEach(function (row) { if (row[0] === key) g = row; });
-    if (!g) return bodyHtml;
-    var open = !!settingsGroupOpen[key];
-    return '<details class="settings-group" data-group="' + key + '"' + (open ? ' open' : '') + ' ontoggle="App.toggleSettingsGroup(\'' + key + '\', this.open)">' +
-      '<summary class="sg-sum"><span class="sg-num" aria-hidden="true">' + g[1] + '</span><span class="sg-title">' + esc(g[2]) + '</span><span class="sg-sub">' + esc(g[3]) + '</span><span class="sg-chev" aria-hidden="true">▾</span></summary>' +
-      '<div class="sg-body">' + bodyHtml + '</div></details>';
+  /* 설정 메인 메뉴 한 줄의 서브 텍스트 — 각 항목의 지금 상태를 짧게 요약합니다. */
+  function settingsMenuSub(key) {
+    var s = state.settings;
+    if (key === 'info') {
+      var where = s.mode === 'desk' ? '내근' : (MODE_LABELS[s.mode] || '4조') + ' ' + activeTeam() + '팀';
+      return s.rank + ' · ' + where;
+    }
+    if (key === 'look') {
+      return themeName(s.theme) + ' · 근무 색상 · 근무 탭 순서';
+    }
+    if (key === 'work') {
+      var os = C.normalizeOfficeSchedule(s.officeSchedule);
+      return '4조 ' + (C.OFFICE_PATTERN_LABELS[os.pattern] || '주야비휴') + ' · 전환일 ' + os.anchorDate;
+    }
+    if (key === 'pay') {
+      var ry = C.rateYearFor(s.rates, s.rateYear);
+      return ry + '년' + (isProvisionalRateYear(ry) ? '(잠정)' : '') + ' 단가 · 연가 ' + fmtDays(s.annualGrant) + '일 · 공동 ' + (+s.jointMinutes || 0) + '분';
+    }
+    if (key === 'data') {
+      return '백업 · 복원 · 내보내기 · 버전 ' + APP_VERSION;
+    }
+    return '';
+  }
+
+  /* 설정 메인 화면 — ① 내 정보 … ⑤ 데이터 관리 5개 메뉴. 누르면 그 항목의 전용 상세 화면으로 이동합니다. */
+  function settingsMenuHtml() {
+    return '<div class="settings-menu" role="group" aria-label="설정 메뉴">' +
+      SETTINGS_GROUPS.map(function (g) {
+        return '<button type="button" class="settings-menu-item" data-group="' + g[0] + '" onclick="App.openSettingsGroup(\'' + g[0] + '\')">' +
+          '<span class="sm-num" aria-hidden="true">' + g[1] + '</span>' +
+          '<span class="sm-text"><span class="sm-title">' + esc(g[2]) + '</span>' +
+          '<span class="sm-sub">' + esc(settingsMenuSub(g[0])) + '</span></span>' +
+          '<span class="sm-chev" aria-hidden="true">›</span></button>';
+      }).join('') + '</div>';
   }
 
   function renderSettings() {
@@ -1530,7 +1644,8 @@
     var table = s.rates[ry] || {};
     var cs = C.normalizeCenterSchedule(s.centerSchedule);
     var os = C.normalizeOfficeSchedule(s.officeSchedule);
-    var html = '';
+    /* 그룹별 상세 화면 HTML — 지금 열려 있는 그룹(settingsView) 하나만 화면에 내보냅니다. */
+    var parts = {};
 
     /* ========== ① 내 정보: 계급 · 소속 근무팀 ========== */
     var myTeamTxt = s.mode === 'desk' ? '내근' : activeTeam() + '팀';
@@ -1545,14 +1660,14 @@
           return '<button type="button" class="' + (t === curTeam ? 'on' : '') + '" data-team="' + t + '" aria-pressed="' + (t === curTeam) + '" onclick="App.setTeamFromSettings(' + t + ')">' + t + '팀</button>';
         }).join('') + '</div>';
     }
-    var infoHtml = '<div class="settings-block" id="myInfoBlock"><h3>내 정보</h3>' +
+    var infoHtml = '<div class="settings-block" id="myInfoBlock"><h3>계급 · 소속 근무팀</h3>' +
       '<p class="hint">계급과 소속 근무팀이 수당 계산에 바로 쓰입니다. 바꾸면 즉시 저장되고 달력·요약에 반영됩니다.</p>' +
       '<div class="my-info-now">지금 적용 중: <b>' + esc(MODE_LABELS[s.mode] || '4조') + ' · ' + esc(myTeamTxt) + ' · ' + esc(s.rank) + '</b></div>' +
       '<div class="field"><label for="setRank">계급</label><select id="setRank" onchange="App.setRank(this.value)">' +
       C.RANKS.map(function (r) { return '<option' + (r === s.rank ? ' selected' : '') + '>' + r + '</option>'; }).join('') +
       '</select></div>' +
       '<div class="field"><span class="lbl">소속 근무팀</span>' + teamChoiceHtml + '</div></div>';
-    html += settingsGroupHtml('info', infoHtml);
+    parts.info = infoHtml;
 
     /* ========== ② 화면 꾸미기: 테마 · 색상 · 근무 탭 순서 ========== */
     var lookHtml = '';
@@ -1610,7 +1725,7 @@
       }).join('') +
       '</ol>' +
       '<div class="btn-row"><button type="button" class="btn" onclick="App.resetModeOrder()">기본 순서 복원</button></div></div>';
-    html += settingsGroupHtml('look', lookHtml);
+    parts.look = lookHtml;
 
     /* ========== ③ 근무 기준: 교대 유형 · 전환일 · 근무시간 · 순환 기준 · 추가 공휴일 ========== */
     var pat = schedDraftPattern && C.OFFICE_PATTERN_LABELS[schedDraftPattern] ? schedDraftPattern : os.pattern;
@@ -1699,7 +1814,7 @@
           }).join('') + '</div>'
         : '<p class="hint">추가한 공휴일이 없습니다. 2026·2027년 법정 공휴일과 대체공휴일은 기본으로 들어 있어요.</p>') +
       '</form>';
-    html += settingsGroupHtml('work', workHtml);
+    parts.work = workHtml;
 
     /* ========== ④ 수당·연가: 연도별 단가 · 연가 기준 · 공동근무 ========== */
     var payHtml = '<form class="settings-block" onsubmit="App.savePaySettings(event)">' +
@@ -1731,7 +1846,7 @@
         ? '인수인계 시간대: 주간·당직 ' + handoverTimes().dayRange + ' / 야간 ' + handoverTimes().nightRange + ' — 정시 출근 시 이 시간만큼 자동 인정, 조기출근이 이 시간대와 겹치면 0분.'
         : '공동근무 0분: 자동 인정하지 않습니다.') + '</p>' +
       '<div class="btn-row"><button type="submit" class="btn primary">저장</button></div></form>';
-    html += settingsGroupHtml('pay', payHtml);
+    parts.pay = payHtml;
 
     /* ========== ⑤ 데이터 관리: 백업 · 복원 · 내보내기 · 버전 · 설치 · 초기화 ========== */
     var dataHtml = '<div class="settings-block"><h3>내보내기 · 백업</h3>' +
@@ -1750,15 +1865,65 @@
     dataHtml += '<div class="settings-block"><h3>홈 화면에 앱처럼 설치</h3><p class="hint">· 안드로이드 크롬: 주소창 오른쪽 메뉴(⋮) → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b><br>· 아이폰 사파리: 공유(□↑) → <b>홈 화면에 추가</b><br>· 설치 후에는 인터넷 없이도 작동합니다.</p></div>';
     dataHtml += '<div class="settings-block"><h3>데이터 초기화</h3><p class="hint">모든 기록(일정·복무·추가근무·설정)이 이 브라우저에서 삭제됩니다. 되돌릴 수 없어요.</p>' +
       '<button type="button" class="btn danger" onclick="App.resetAll()">전체 초기화</button></div>';
-    html += settingsGroupHtml('data', dataHtml);
+    parts.data = dataHtml;
 
     var mBody = $('modalBody');
     var keepScroll = mBody ? (+mBody.scrollTop || 0) : 0;
-    mBody.innerHTML = html;
-    if (mBody && keepScroll) { try { mBody.scrollTop = keepScroll; } catch (e) { } }
+    /* 주의: 전역 월 상태 view({year, month})와 이름이 겹치지 않도록 openKey 를 씁니다. */
+    var openKey = (settingsView && parts[settingsView]) ? settingsView : null;
+    settingsView = openKey;
+    var html;
+    if (!openKey) {
+      html = settingsMenuHtml();
+    } else {
+      html = '<div class="settings-detail" data-group="' + openKey + '">' + parts[openKey] + '</div>';
+    }
+    if (mBody) {
+      mBody.innerHTML = html;
+      /* 설정값을 바꿔 다시 그릴 때는 지금 보고 있는 상세 메뉴와 스크롤 위치를 그대로 유지합니다. */
+      if (keepScroll) { try { mBody.scrollTop = keepScroll; } catch (e) { } }
+    }
+    /* 헤더: 설정 메인은 제목 '설정'(뒤로 가기 숨김), 상세 화면은 메뉴 제목 + 뒤로 가기 버튼 */
+    var titleEl = $('modalTitle');
+    if (titleEl) titleEl.textContent = openKey ? settingsGroupRow(openKey)[2] : '설정';
+    var backEl = $('modalBack');
+    if (backEl) backEl.hidden = !openKey;
   }
 
-  function openSettings() { schedDraftPattern = null; renderSettings(); openModal('설정'); }
+  /* 설정 메인을 닫고 새로 열기(또는 상세에서 뒤로 가기·상세로 바로 진입) — 화면을 바꿨을 때만 맨 위로 올립니다. */
+  function openSettings() {
+    schedDraftPattern = null;
+    settingsView = null;
+    openModal('설정');
+    activateSettingsSheet();
+    renderSettings();
+    settingsScrollTop();
+  }
+
+  /* 설정 메인의 메뉴 클릭 · 온보딩 안내(App.openSettingsGroup('info')) — 해당 메뉴의 전용 상세 화면으로 바로 엽니다.
+     설정 모달이 닫혀 있으면 설정 화면을 먼저 연 뒤 그 상세 화면을 보여 줍니다. */
+  function openSettingsGroup(key) {
+    var k = normalizeSettingsKey(key);
+    if (!k) return;
+    schedDraftPattern = null;
+    var m = modalEl();
+    if (!m.open || !isSettingsSheet()) {
+      openModal('설정');
+      activateSettingsSheet();
+    }
+    settingsView = k;
+    renderSettings();
+    settingsScrollTop();
+  }
+
+  /* 상세 화면 헤더의 뒤로 가기 — 설정 메인으로 돌아가고 맨 위부터 보여 줍니다. */
+  function settingsBack() {
+    if (!isSettingsSheet()) return;
+    schedDraftPattern = null;
+    settingsView = null;
+    renderSettings();
+    settingsScrollTop();
+  }
 
   /* 설정 → 화면 테마 카드 1개 — 실제 달력 모양의 미니 미리보기(날짜·배지 3종·센팀 글자·평일/주말 배경·테두리). */
   function themeCardHtml(k) {
@@ -1855,8 +2020,8 @@
     evt.preventDefault();
     var s = state.settings;
     var ry = C.rateYearFor(s.rates, s.rateYear);
-    var rank = $('setRank').value;
-    s.rank = rank;
+    /* 계급은 ① 내 정보 상세 화면에서만 바꿉니다(App.setRank). 단가표 화면에는 계급 선택칸이 없으므로
+       지금 저장된 s.rank 를 그대로 두고 단가표만 저장합니다. */
     var selYear = parseInt($('setRateYear').value, 10);
     if (!isNaN(selYear)) s.rateYear = selYear;
     if (!s.rates[ry]) s.rates[ry] = {};
@@ -2020,22 +2185,7 @@
     toast('근무 탭 순서를 기본(' + modeOrderJoined(DEFAULT_MODE_ORDER) + ')으로 되돌렸습니다');
   }
 
-  // ---- v20 — 설정 5개 그룹(접이식) 펼침 상태 · 내 정보(근무팀·교대 유형) · 첫 사용 안내 ----
-  function toggleSettingsGroup(key, open) {
-    if (Object.prototype.hasOwnProperty.call(settingsGroupOpen, key)) settingsGroupOpen[key] = !!open;
-  }
-  function openSettingsGroup(key) {
-    if (!Object.prototype.hasOwnProperty.call(settingsGroupOpen, key)) return;
-    settingsGroupOpen[key] = true;
-    openSettings();
-    try {
-      var m = $('modalBody');
-      if (m && m.querySelector) {
-        var d = m.querySelector('details.settings-group[data-group="' + key + '"]');
-        if (d && d.scrollIntoView) d.scrollIntoView({ block: 'start' });
-      }
-    } catch (e) { }
-  }
+  // ---- v20 — 내 정보(근무팀·교대 유형) · 첫 사용 안내 (v24: 설정 그룹은 메인 메뉴 → 전용 상세 화면) ----
   function setTeamFromSettings(t) {
     t = parseInt(t, 10);
     var s = state.settings;
@@ -2330,7 +2480,7 @@
     setShiftColor: setShiftColor, setTeamColor: setTeamColor, resetTeamColors: resetTeamColors, resetAllColors: resetAllColors,
     saveScheduleSettings: saveScheduleSettings, resetSchedules: resetSchedules, setOfficePattern: setOfficePattern,
     moveModeOrder: moveModeOrder, resetModeOrder: resetModeOrder,
-    toggleSettingsGroup: toggleSettingsGroup, openSettingsGroup: openSettingsGroup,
+    settingsBack: settingsBack, openSettingsGroup: openSettingsGroup,
     setTeamFromSettings: setTeamFromSettings, setModeFromSettings: setModeFromSettings, dismissOnboard: dismissOnboard,
     addExtraHoliday: addExtraHoliday, removeExtraHoliday: removeExtraHoliday,
     exportXlsx: exportXlsx, exportCsvAll: exportCsvAll, exportBackup: exportBackup, pickImport: pickImport, resetAll: resetAll,
@@ -2357,12 +2507,23 @@
     $('todayBtn').addEventListener('click', goToday);
     $('btnSettings').addEventListener('click', openSettings);
     $('modalClose').addEventListener('click', closeModal);
+    var backBtn = $('modalBack');
+    if (backBtn) backBtn.addEventListener('click', settingsBack);
     $('modeTabs').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-mode]');
       if (b) switchMode(b.getAttribute('data-mode'));
     });
     $('importFile').addEventListener('change', handleImportFile);
-    modalEl().addEventListener('click', function (e) { if (e.target === modalEl()) closeModal(); });
+    modalEl().addEventListener('click', function (e) {
+      if (e.target !== modalEl()) return;
+      /* 설정 화면은 스마트폰에서 화면을 가득 채우므로, 시트 안쪽 여백(상태표시줄 안전영역 등)을 누른 것을
+         백드롭 클릭으로 오해해 닫지 않도록 실제로 시트 바깥을 누른 경우에만 닫습니다. */
+      if (isSettingsSheet() && typeof modalEl().getBoundingClientRect === 'function' && typeof e.clientX === 'number') {
+        var r = modalEl().getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return;
+      }
+      closeModal();
+    });
     /* v20 — 모바일 키보드가 올라와 입력창·팝업이 가려지지 않도록 초점을 받은 입력칸을 시트 가운데로 부드럽게 스크롤합니다. */
     try {
       $('modalBody').addEventListener('focusin', function (e) {
@@ -2375,7 +2536,11 @@
         } catch (err) { }
       });
     } catch (e) { }
-    modalEl().addEventListener('close', function () { modalCtx.day = null; modalCtx.eventFromDay = null; });
+    modalEl().addEventListener('close', function () {
+      /* ESC·백드롭 클릭 등 어떤 경로로 닫혀도 설정 전용 클래스·스크롤 잠금을 정리하고 달력 스크롤을 복원합니다. */
+      deactivateSettingsSheet();
+      modalCtx.day = null; modalCtx.eventFromDay = null;
+    });
     $('confirmOk').addEventListener('click', function () { settleAsk(true); });
     $('confirmCancel').addEventListener('click', function () { settleAsk(false); });
     var cdlg = confirmEl();
@@ -2394,7 +2559,7 @@
    *   · 새 워커가 화면을 넘겨받으면(controllerchange) 딱 한 번 새로고침
    *   · 설정 화면의 '최신 버전 확인' 버튼으로 캐시를 비우고 새로 받기
    * ------------------------------------------------------------------ */
-  var APP_VERSION = 'v23';
+  var APP_VERSION = 'v24';
   var CACHE_PREFIX = 'pay119-';
   var swReg = null;
   var swReloading = false;

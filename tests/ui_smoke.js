@@ -43,6 +43,13 @@
     if (!more) ok(d.open === false, '확인 대화상자 닫힘');
   }
 
+  /* v24 설정 화면은 '설정 메인 메뉴 → 그룹별 전용 상세 화면' 구조입니다.
+     테스트에서 설정을 열고 특정 그룹 상세 화면까지 한 번에 들어갑니다. */
+  function openSettingsAt(key) {
+    E('btnSettings')._listeners.click[0]();
+    if (key) App.openSettingsGroup(key);
+  }
+
   console.log('\n■ UI 1. 초기 렌더(상황실 1팀, 2027년 1월)');
   App.jumpMonth(2027, 1);
   ok(E('monthLabel').textContent === '2027년 1월', '월 라벨');
@@ -303,25 +310,43 @@
   has(cellOf('2027-02-07'), '설날', '2월 7일 설날 표시');
   App.jumpMonth(2027, 1);
 
-  console.log('\n■ UI 7. 설정(단가표·색상·연차·추가 공휴일·내보내기)');
+  console.log('\n■ UI 7. 설정(메인 메뉴 → 전용 상세 화면: 단가표·색상·연차·추가 공휴일·내보내기)');
   E('btnSettings')._listeners.click[0]();
   ok(E('modalTitle').textContent === '설정', '설정 모달 열림');
+  ok(E('modalBack').hidden === true, 'v23 설정 메인 — 뒤로 가기 버튼 숨김');
+  ok((txt(E('modalBody')).match(/class="settings-menu-item"/g) || []).length === 5, 'v23 설정 메인 메뉴 5개(접이식 아코디언 제거)');
+  hasNot(E('modalBody'), '<details', 'v23 설정 화면에 접이식 details 없음');
+  ['info', 'look', 'work', 'pay', 'data'].forEach(function (k) {
+    has(E('modalBody'), 'data-group="' + k + '"', 'v23 설정 메인 메뉴 ' + k);
+    has(E('modalBody'), "App.openSettingsGroup('" + k + "')", 'v23 설정 메뉴 클릭 → ' + k + ' 상세 화면');
+  });
+  ['①', '②', '③', '④', '⑤'].forEach(function (n) { has(E('modalBody'), '>' + n + '</span>', 'v23 설정 메뉴 번호 ' + n); });
+  ['내 정보', '화면 꾸미기', '근무 기준', '수당·연가', '데이터 관리'].forEach(function (t) { has(E('modalBody'), '>' + t + '</span>', 'v23 설정 메뉴 제목 ' + t); });
+  has(E('modalBody'), '소방교 · 4조 1팀', 'v23 설정 메인 ① 내 정보 현재 상태 요약');
+  has(E('modalBody'), '미드나잇 차콜', 'v23 설정 메인 ② 화면 꾸미기 현재 상태 요약(테마)');
+  has(E('modalBody'), '4조 주야비휴 · 전환일 2027-01-05', 'v23 설정 메인 ③ 근무 기준 현재 상태 요약');
+  has(E('modalBody'), '2027년(잠정) 단가 · 연가 21일 · 공동 30분', 'v23 설정 메인 ④ 수당·연가 현재 상태 요약');
+  has(E('modalBody'), '버전 v24', 'v23 설정 메인 ⑤ 데이터 관리 상태 요약에 버전 표시');
+  // ① 내 정보 상세 화면 — 계급 즉시 저장
+  App.openSettingsGroup('info');
+  ok(E('modalTitle').textContent === '내 정보', 'v23 상세 화면 제목 = 내 정보');
+  ok(E('modalBack').hidden === false, 'v23 상세 화면 — 뒤로 가기 버튼 표시');
+  has(E('modalBody'), '계급 · 소속 근무팀', 'v23 ① 상세 — 계급·소속 근무팀 블록');
+  has(E('modalBody'), '지금 적용 중: <b>4조 · 1팀 · 소방교</b>', 'v23 ① 상세 — 지금 적용 중');
+  E('setRank').value = '소방위';
+  App.setRank('소방위');
+  ok(S().settings.rank === '소방위', '계급 저장(① 내 정보에서 즉시 저장)');
+  // ④ 수당·연가 상세 화면 — 단가표
+  App.openSettingsGroup('pay');
+  ok(E('modalTitle').textContent === '수당·연가', 'v23 상세 화면 제목 = 수당·연가');
   has(E('modalBody'), '계급 · 수당 단가표', '단가표 섹션');
-  has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
-  has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
-  has(E('modalBody'), '버전 v23', '설정에 앱 버전 표시');
-  has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
-  has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
-  has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
-  ok(typeof App.checkForUpdate === 'function', 'App.checkForUpdate 공개');
+  has(E('modalBody'), '지금 계급: <b>소방위</b>', '단가표 화면에 현재 계급 표시');
   var rateInputs = E('modalBody').querySelectorAll('input[data-rate]');
   ok(rateInputs.length === 18, '단가 입력칸 18개(6계급 × 3)');
-  E('setRank').value = '소방위'; E('setRateYear').value = '2027';
-  App.savePaySettings(evt());
-  ok(S().settings.rank === '소방위', '계급 저장');
-  rateInputs = E('modalBody').querySelectorAll('input[data-rate]');
+  E('setRateYear').value = '2027';
   rateInputs[0].value = '20000';
   App.savePaySettings(evt());
+  ok(S().settings.rank === '소방위', '단가 저장이 계급을 건드리지 않음(계급은 ① 내 정보 전용)');
   ok(S().settings.rates['2027']['소방령'].overtime === 20000, '단가 수정 저장');
   App.resetRates();
   has(E('confirmMessage'), '2027년 단가표를 기본값으로 되돌릴까요', '단가표 되돌리기 확인 메시지');
@@ -331,24 +356,50 @@
   App.addRateYear();
   ok(!!S().settings.rates['2028'] && S().settings.rateYear === 2028, '새 연도 단가표 추가');
   App.changeRateYearView('2027');
-  E('col_day').value = '#0ea5e9';
-  App.setShiftColor('day', E('col_day').value);
   E('setGrant').value = '25'; E('setJoint').value = '30';
   App.saveDisplaySettings(evt());
-  ok(S().settings.colors.day === '#0ea5e9' && S().settings.annualGrant === 25, '근무 색상·연차 저장');
+  ok(S().settings.annualGrant === 25, '연차 설정 저장');
+  // ② 화면 꾸미기 상세 화면 — 근무 색상
+  App.openSettingsGroup('look');
+  ok(E('modalTitle').textContent === '화면 꾸미기', 'v23 상세 화면 제목 = 화면 꾸미기');
+  has(E('modalBody'), '화면 테마', '② 상세 — 화면 테마 블록');
+  has(E('modalBody'), '근무 색상', '② 상세 — 근무 색상 블록');
+  E('col_day').value = '#0ea5e9';
+  App.setShiftColor('day', E('col_day').value);
+  ok(S().settings.colors.day === '#0ea5e9', '근무 색상·연차 저장');
   ok(document.documentElement.style.getPropertyValue('--c-day') === '#0ea5e9', '근무 색상 즉시 :root --c-day 적용');
   ok(document.documentElement.style.getPropertyValue('--c-day-ink') === '#000000', '밝은 배경(#0ea5e9) → 글자색 자동 검정(대비 확보)');
   App.resetColors();
   ok(S().settings.colors.day === '#F6C76A', '근무 색상 기본값 되돌리기 — 주간 #F6C76A');
+  // ③ 근무 기준 상세 화면 — 추가 공휴일
+  App.openSettingsGroup('work');
+  ok(E('modalTitle').textContent === '근무 기준', 'v23 상세 화면 제목 = 근무 기준');
+  has(E('modalBody'), '추가 공휴일', '추가 공휴일 섹션');
   E('hDate').value = '2027-01-05'; E('hName').value = '임시휴일';
   App.addExtraHoliday(evt());
   ok(S().settings.extraHolidays['2027-01-05'] === '임시휴일', '추가 공휴일 등록');
   has(E('modalBody'), '임시휴일', '추가 공휴일 목록 표시');
   App.removeExtraHoliday('2027-01-05');
   ok(!S().settings.extraHolidays['2027-01-05'], '추가 공휴일 삭제');
-  E('setRank').value = '소방교'; E('setRateYear').value = '2027';
+  // 계급·연도 되돌리기
+  App.openSettingsGroup('info');
+  E('setRank').value = '소방교';
+  App.setRank('소방교');
+  App.openSettingsGroup('pay');
+  E('setRateYear').value = '2027';
+  App.changeRateYearView('2027');
   App.savePaySettings(evt());
   ok(S().settings.rank === '소방교' && S().settings.rateYear === 2027, '계급·연도 되돌리기');
+  // ⑤ 데이터 관리 상세 화면 — 백업·버전
+  App.openSettingsGroup('data');
+  ok(E('modalTitle').textContent === '데이터 관리', 'v23 상세 화면 제목 = 데이터 관리');
+  has(E('modalBody'), '내보내기 · 백업', '⑤ 상세 — 내보내기·백업 블록');
+  has(E('modalBody'), '백업 JSON 저장', '백업 버튼');
+  has(E('modalBody'), '버전 v24', '설정에 앱 버전 표시');
+  has(E('modalBody'), '자동 업데이트 지원', '설정에 자동 업데이트 안내');
+  has(E('modalBody'), '최신 버전 확인', '설정에 최신 버전 확인 버튼');
+  has(E('modalBody'), 'App.checkForUpdate()', '최신 버전 확인 버튼 → checkForUpdate()');
+  ok(typeof App.checkForUpdate === 'function', 'App.checkForUpdate 공개');
 
   // 내보내기(파일 다운로드 흉내)
   try { App.exportXlsx(); ok(txt(E('toast')).indexOf('엑셀') >= 0, '엑셀 내보내기 실행'); } catch (e) { ok(false, '엑셀 내보내기 예외: ' + e.message); }
@@ -356,8 +407,9 @@
   try { App.exportBackup(); ok(txt(E('toast')).indexOf('백업') >= 0, '백업 JSON 저장 실행'); } catch (e) { ok(false, '백업 예외: ' + e.message); }
 
   console.log('\n■ UI 7-2. 계급 선택 즉시 저장·고정');
-  // 설정 모달(단가표)이 열려 있는 상태. 저장하지 않은 단가 입력값이 계급 변경으로 지워지면 안 됩니다.
-  ok(E('modalTitle').textContent === '설정', '계급 테스트 시작: 설정 모달 열림');
+  // 설정 → ④ 수당·연가 상세 화면이 열려 있는 상태. 저장하지 않은 단가 입력값이 계급 변경으로 지워지면 안 됩니다.
+  App.openSettingsGroup('pay');
+  ok(E('modalTitle').textContent === '수당·연가', '계급 테스트 시작: 설정 ④ 수당·연가 상세 화면 열림');
   E('modalBody').querySelectorAll('input[data-rate]')[0].value = '12345';
   E('setRank').value = '소방위';
   App.setRank('소방위');
@@ -376,14 +428,16 @@
   // 적용 연도를 바꿔 설정 화면이 다시 그려져도 계급이 되돌아가지 않음
   App.changeRateYearView('2026');
   ok(S().settings.rateYear === 2026 && S().settings.rank === '소방위', '적용 연도 변경 후에도 소방위 유지');
-  ok(E('setRank').value === '소방위', '적용 연도 변경 후 계급 선택칸도 소방위');
+  App.openSettingsGroup('info');
+  ok(E('setRank').value === '소방위', '적용 연도 변경 후 ① 내 정보 상세 화면의 계급 선택칸도 소방위');
   has(E('summarySection'), '2026년 · 소방위', '연도 변경 후 요약도 2026년 · 소방위');
+  App.openSettingsGroup('pay');
   rankRows = E('modalBody').querySelectorAll('.rate-table tbody tr');
   curRows = rankRows.filter(function (r) { return r.classList.contains('current'); });
   ok(curRows.length === 1 && curRows[0].getAttribute('data-rank') === '소방위', '연도 변경 후에도 소방위 행 강조');
   // 설정 모달을 닫았다 다시 열어도 유지
   E('modalClose')._listeners.click[0]();
-  E('btnSettings')._listeners.click[0]();
+  App.openSettingsGroup('info');
   ok(E('setRank').value === '소방위', '설정 모달을 다시 열어도 소방위');
   // 저장된 계급 불러오기(loadState) — 올바른 계급은 유지, 잘못된 값은 기본 소방교로 보정
   window.FileReader = function () {
@@ -412,7 +466,7 @@
   E('modalClose')._listeners.click[0]();
 
   console.log('\n■ UI 7-3. 최신 버전 확인 버튼 — 오프라인 안내');
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('data');
   navigator.onLine = false;
   App.checkForUpdate();
   has(E('toast'), '오프라인 상태입니다', '오프라인이면 최신 버전 확인 안내 토스트');
@@ -423,7 +477,7 @@
   E('modalClose')._listeners.click[0]();
 
   console.log('\n■ UI 7-4. 화면 테마 4종(v18) — 실제 달력 모양 미니 미리보기 카드 · 화면·저장 · 색상 유지');
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('look');
   has(E('modalBody'), '화면 테마', '설정 맨 위에 화면 테마 블록');
   has(E('modalBody'), '미드나잇 차콜', '테마 1 — 미드나잇 차콜');
   has(E('modalBody'), '딥 포레스트', '테마 2 — 딥 포레스트');
@@ -526,7 +580,7 @@
   has(E('modalBody'), '공동근무 (인수인계 30분)', '기본 30분: 제목');
   has(E('modalBody'), '정시 출근(주간·당직 08:30 / 야간 17:30)', '기본 30분: 정시 출근 안내 08:30 / 17:30');
   has(E('modalBody'), '인수인계 시간대(08:30~09:00 / 17:30~18:00)', '기본 30분: 인수인계 시간대 안내');
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('pay');
   has(E('modalBody'), '주간·당직 08:30~09:00 / 야간 17:30~18:00', '기본 30분: 설정 안내');
   // 20분 — 타 시·도용
   E('setJoint').value = '20';
@@ -540,7 +594,7 @@
   App.showExtraForm('2027-01-07');
   has(E('modalBody'), '인수인계 시간대(08:40~09:00 / 17:40~18:00)와 겹치면 공동근무는 0분', '20분: 추가근무 폼 안내');
   // 0분 — 자동 인정 안 함
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('pay');
   E('setJoint').value = '0';
   App.saveDisplaySettings(evt());
   has(E('modalBody'), '공동근무 0분: 자동 인정하지 않습니다', '0분: 설정 안내');
@@ -551,7 +605,7 @@
   App.showExtraForm('2027-01-07');
   has(E('modalBody'), '공동근무 0분 설정이라 인수인계 겹침은 따지지 않음', '0분: 추가근무 폼 안내');
   // 30분으로 복원
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('pay');
   E('setJoint').value = '30';
   App.saveDisplaySettings(evt());
   ok(S().settings.jointMinutes === 30, '공동근무 30분 복원');
@@ -565,7 +619,7 @@
   ok(S().settings.officeSchedule && S().settings.officeSchedule.anchorDate === '2027-01-05' && S().settings.officeSchedule.offsets.join(',') === '2,1,0,3', '기본 상황실 순환 기준 저장 구조');
 
   // 설정 모달의 새 블록
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('work');
   has(E('modalBody'), '근무표 순환 기준', '설정에 근무표 순환 기준 블록');
   has(E('modalBody'), '3조 · 당비비', '3조 그룹 제목');
   has(E('modalBody'), '4조 · 주야비휴', '4조 그룹 제목');
@@ -612,7 +666,7 @@
   ok(isBlankBadge(cellOf('2027-01-03')), '센터 [1,2,3] 01-03 1팀은 비번(빈 배지만)');
 
   // 사용자 지정 상황실 — 기준일 2027-01-10, 1팀 주·2팀 야·3팀 비·4팀 휴
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('work');
   E('setOfficeAnchor').value = '2027-01-10';
   E('setOfficeTeam1').value = '0'; E('setOfficeTeam2').value = '1'; E('setOfficeTeam3').value = '2'; E('setOfficeTeam4').value = '3';
   App.saveScheduleSettings(evt());
@@ -637,7 +691,7 @@
   switchTab('office');
 
   // 전환일을 2027-02-01로 바꾸면 상단 안내 문구·달력이 따라 바뀜
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('work');
   E('setOfficeAnchor').value = '2027-02-01';
   App.saveScheduleSettings(evt());
   E('modalClose')._listeners.click[0]();
@@ -654,7 +708,7 @@
 
   // 기본값 복원 — 취소하면 유지, 확인하면 기본 근무표로
   App.jumpMonth(2027, 1);
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('work');
   App.resetSchedules();
   has(E('confirmMessage'), '근무표 순환 기준(3조·4조)을 기본값(3조 당비비 · 4조 주야비휴)으로 되돌릴까요', '기본값 복원 확인 메시지');
   answerAsk(false);
@@ -838,7 +892,7 @@
   console.log('\n■ UI 13. 4조 근무형태 — 주야비휴(기본) / 당비비비(당직 24시간 → 비번 → 비번 → 비번)');
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
   // 설정 — 4조 근무형태 선택칸과 기본값(주야비휴)
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('work');
   ok(E('setOfficePattern').value === 'jybh', '4조 근무형태 기본값 = 주야비휴');
   ok(E('setOfficePattern').options.length === 2 && E('setOfficePattern').options[0].value === 'jybh' && E('setOfficePattern').options[1].value === 'dbbb', '4조 근무형태 선택지 = 주야비휴·당비비비');
   ok(E('setOfficePattern').options[0].text.indexOf('주야비휴') >= 0 && E('setOfficePattern').options[1].text.indexOf('당비비비') >= 0 && E('setOfficePattern').options[1].text.indexOf('당직 24시간') >= 0, '4조 근무형태 선택지 설명 문구');
@@ -955,7 +1009,7 @@
   switchTab('office'); App.jumpMonth(2027, 1);
 
   // 설정에서 주야비휴로 골라만 두고 저장하지 않으면 달력·안내는 당비비비 유지
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('work');
   ok(E('setOfficePattern').value === 'dbbb', '설정에 저장된 4조 근무형태(당비비비) 표시');
   App.setOfficePattern('jybh');
   ok(E('setOfficePattern').value === 'jybh' && E('setOfficeTeam1').options[0].text === '주간' && E('setOfficeTeam1').options[3].text === '휴무', '주야비휴로 되돌리면 팀 선택지도 주간·야간·비번·휴무');
@@ -968,7 +1022,7 @@
   has(cellOf('2027-01-07'), '<span class="badge shift-당">당직</span>', '저장 전에는 01-07 당직 배지 그대로');
 
   // 기본값 복원 — 주야비휴 + 기본 기준일·기본 순서로 복원
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('work');
   App.resetSchedules();
   has(E('confirmMessage'), '근무표 순환 기준(3조·4조)을 기본값(3조 당비비 · 4조 주야비휴)으로 되돌릴까요', '기본값 복원 확인 메시지(4조 주야비휴)');
   answerAsk(false);
@@ -987,7 +1041,7 @@
   has(noComma(E('summarySection')._html), '538370', '복원 후 1월 전체 수당 538,370원 복귀');
 
   // 목록에 없는 근무형태 값은 무시
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('work');
   App.setOfficePattern('없는형태');
   ok(E('setOfficePattern').value === 'jybh', '목록에 없는 4조 근무형태는 무시');
   E('modalClose')._listeners.click[0]();
@@ -1115,7 +1169,7 @@
     if (i < 0) return '';
     return html.slice(html.lastIndexOf('<button', i), html.indexOf('</button>', i));
   }
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('look');
   App.setTheme('charcoal');
   App.resetAllColors();
   var v18Themes = [
@@ -1236,7 +1290,7 @@
   ok(tabOrder() === 'office,center,desk', 'v19 기본 상단 탭 DOM 순서 4조·3조·내근');
   ok(tabSel() === 'office', 'v19 기본 선택 탭은 4조');
   // 설정 화면의 '근무 탭 순서' 구획
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('look');
   has(E('modalBody'), '<h3>근무 탭 순서</h3>', 'v19 설정에 근무 탭 순서 구획');
   has(E('modalBody'), 'id="modeOrderPreview"', 'v19 상단 탭 미니 미리보기 줄');
   ok(moPreview() === '4조*|3조|내근', 'v19 미리보기 = 4조(선택 강조)·3조·내근 순서: ' + moPreview());
@@ -1277,7 +1331,7 @@
   E('importFile')._listeners.change[0]({ target: { files: [{ _state: JSON.parse(JSON.stringify(v19Before)) }] } });
   answerAsk(true);
   ok(S().settings.modeOrder.join(',') === 'center,desk,office' && tabOrder() === 'center,desk,office', 'v19 재로드 후에도 바뀐 순서 유지');
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('look');
   ok(moModes() === 'center,desk,office', 'v19 재로드 후 설정 행 순서도 유지');
   // 잘못된 저장값 보정 — 누락·중복·잘못된 값·문자열이면 기본 순서로
   function importWithModeOrder(bad) {
@@ -1311,7 +1365,7 @@
   ok(S().settings.modeOrder.join(',') === 'desk,office,center' && tabOrder() === 'desk,office,center', 'v19 유효한 사용자 순서는 복원 후에도 유지');
   ok(tabSel() === 'office', 'v19 순서 변경 후에도 선택 탭(4조) aria-selected 유지');
   // 기본 순서 복원
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('look');
   App.resetModeOrder();
   ok(S().settings.modeOrder.join(',') === 'office,center,desk' && tabOrder() === 'office,center,desk', 'v19 기본 순서 복원 → 4조·3조·내근');
   has(E('toast'), '기본(4조 · 3조 · 내근)', 'v19 기본 순서 복원 토스트');
@@ -1374,7 +1428,7 @@
   ok(E('transitionGuide').hidden === true, 'v20 내근 보기에서는 전환 안내 숨김');
   switchTab('office'); App.setTeam(1); App.jumpMonth(2027, 1);
   // 전환일을 바꾸면 안내도 그 달로 이동
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('work');
   E('setOfficeAnchor').value = '2027-02-01';
   App.saveScheduleSettings(evt());
   E('modalClose')._listeners.click[0]();
@@ -1382,7 +1436,7 @@
   has(E('transitionGuide'), '교대근무 전환 안내 · 2027-02-01 (월)', 'v20 사용자 지정 전환일이 있는 달에 안내 표시');
   App.jumpMonth(2027, 1);
   ok(E('transitionGuide').hidden === true, 'v20 1월에는 안내 숨김(전환일 2/1)');
-  E('btnSettings')._listeners.click[0]();
+  openSettingsAt('work');
   App.resetSchedules(); answerAsk(true);
   E('modalClose')._listeners.click[0]();
   App.jumpMonth(2027, 1);
@@ -1472,72 +1526,118 @@
   E('modalClose')._listeners.click[0]();
   ok(E('quickStrip')._html.indexOf('21일') >= 0, 'v20 연가 삭제 후 남은 연가 21일');
 
-  // 19-7) 설정 5개 접이식 그룹
+  // 19-7) 설정 메인 메뉴 → 5개 전용 상세 화면 (v24 — 접이식 그룹 제거)
   E('btnSettings')._listeners.click[0]();
   var setHtml20 = txt(E('modalBody'));
-  ok((setHtml20.match(/<details class="settings-group"/g) || []).length === 5, 'v20 설정 5개 접이식 그룹');
+  ok((setHtml20.match(/class="settings-menu-item"/g) || []).length === 5, 'v23 설정 메인 5개 메뉴(접이식 아코디언 제거)');
+  hasNot(setHtml20, '<details', 'v23 설정 화면에 접이식 details 없음');
+  ok(setHtml20.indexOf('settings-group') < 0, 'v23 설정 화면에 예전 settings-group 없음');
   ['info', 'look', 'work', 'pay', 'data'].forEach(function (k) {
-    has(E('modalBody'), 'data-group="' + k + '"', 'v20 설정 그룹 ' + k);
-    has(E('modalBody'), "App.toggleSettingsGroup('" + k + "', this.open)", 'v20 설정 그룹 ' + k + ' ontoggle');
+    has(E('modalBody'), 'data-group="' + k + '"', 'v23 설정 메뉴 ' + k);
+    has(E('modalBody'), "App.openSettingsGroup('" + k + "')", 'v23 설정 메뉴 클릭 → ' + k);
   });
-  ok(/<details class="settings-group" data-group="info" open/.test(setHtml20), 'v20 설정 첫 화면 — ① 내 정보만 펼침(open)');
-  ok(!/data-group="(look|work|pay|data)" open/.test(setHtml20), 'v20 나머지 그룹은 접힘');
-  ['①', '②', '③', '④', '⑤'].forEach(function (n) { has(E('modalBody'), '>' + n + '</span>', 'v20 설정 그룹 번호 ' + n); });
-  has(E('modalBody'), '<span class="sg-title">내 정보</span>', 'v20 ① 내 정보 그룹');
-  has(E('modalBody'), '<span class="sg-title">화면 꾸미기</span>', 'v20 ② 화면 꾸미기 그룹');
-  has(E('modalBody'), '<span class="sg-title">근무 기준</span>', 'v20 ③ 근무 기준 그룹');
-  has(E('modalBody'), '<span class="sg-title">수당·연가</span>', 'v20 ④ 수당·연가 그룹');
-  has(E('modalBody'), '<span class="sg-title">데이터 관리</span>', 'v20 ⑤ 데이터 관리 그룹');
-  has(E('modalBody'), '<h3>내 정보</h3>', 'v20 ① 안에 내 정보 블록');
-  has(E('modalBody'), '지금 적용 중: <b>4조 · 1팀 · 소방교</b>', 'v20 ① 지금 적용 중 표시');
-  has(E('modalBody'), 'id="setTeamSeg"', 'v20 ① 소속 근무팀 선택 세그먼트');
-  has(E('modalBody'), 'App.setTeamFromSettings(4)', 'v20 ① 4팀 버튼');
-  has(E('modalBody'), 'App.setTeamFromSettings(1)', 'v20 ① 1팀 버튼');
-  has(E('modalBody'), '<h3>교대 유형 · 근무시간</h3>', 'v20 ③ 교대 유형·근무시간 블록');
-  has(E('modalBody'), 'id="setMode"', 'v20 ③ 교대 유형 select');
-  has(E('modalBody'), 'App.setModeFromSettings(this.value)', 'v20 ③ 교대 유형 onchange');
-  has(E('modalBody'), '09:00~18:00 · 9시간', 'v20 ③ 주간 근무시간');
-  has(E('modalBody'), '18:00~익일 09:00 · 15시간', 'v20 ③ 야간 근무시간');
-  has(E('modalBody'), '09:00~익일 09:00 · 24시간', 'v20 ③ 당직 근무시간');
-  has(E('modalBody'), '4조 전환일', 'v20 ③ 4조 전환일 표시');
-  has(E('modalBody'), '2027-01-05 (주야비휴)', 'v20 ③ 전환일 값');
-  has(E('modalBody'), '근무표 순환 기준', 'v20 ③ 근무표 순환 기준 포함');
-  has(E('modalBody'), '추가 공휴일', 'v20 ③ 추가 공휴일 포함');
-  has(E('modalBody'), '계급 · 수당 단가표', 'v20 ④ 수당 단가표');
-  has(E('modalBody'), '연차 · 공동근무', 'v20 ④ 연차·공동근무');
-  has(E('modalBody'), '내보내기 · 백업', 'v20 ⑤ 내보내기·백업');
-  has(E('modalBody'), '앱 버전', 'v20 ⑤ 앱 버전');
-  has(E('modalBody'), '버전 v23', 'v20 ⑤ 버전 v20');
-  has(E('modalBody'), '데이터 초기화', 'v20 ⑤ 데이터 초기화');
-  // 그룹 펼침 상태 저장 — openSettingsGroup('look') 후에도 ① 은 그대로, ② 열림
+  ['①', '②', '③', '④', '⑤'].forEach(function (n) { has(E('modalBody'), '>' + n + '</span>', 'v23 설정 메뉴 번호 ' + n); });
+  has(E('modalBody'), '<span class="sm-title">내 정보</span>', 'v23 메뉴 ① 내 정보');
+  has(E('modalBody'), '<span class="sm-title">화면 꾸미기</span>', 'v23 메뉴 ② 화면 꾸미기');
+  has(E('modalBody'), '<span class="sm-title">근무 기준</span>', 'v23 메뉴 ③ 근무 기준');
+  has(E('modalBody'), '<span class="sm-title">수당·연가</span>', 'v23 메뉴 ④ 수당·연가');
+  has(E('modalBody'), '<span class="sm-title">데이터 관리</span>', 'v23 메뉴 ⑤ 데이터 관리');
+  ok(E('modalTitle').textContent === '설정' && E('modalBack').hidden === true, 'v23 설정 메인 헤더 — 제목 설정 · 뒤로 가기 숨김');
+  ok(E('modal').classList.contains('settings-sheet') && E('modalBody').classList.contains('settings-body'), 'v23 설정 모달 전용 클래스 적용');
+  ok(document.documentElement.classList.contains('scroll-lock') && document.body.classList.contains('scroll-lock'), 'v23 설정 열림 — 문서 스크롤 잠금 클래스');
+  ok(document.body.style.position === 'fixed' && document.body.style.top.indexOf('px') > 0, 'v23 설정 열림 — body 고정(top -scrollY) 스크롤 잠금');
+  // ① 내 정보 상세 화면
+  App.openSettingsGroup('info');
+  ok(E('modalTitle').textContent === '내 정보' && E('modalBack').hidden === false, 'v23 ① 상세 헤더 — 제목 내 정보 · 뒤로 가기 표시');
+  has(E('modalBody'), '<div class="settings-detail" data-group="info">', 'v23 ① 전용 상세 화면');
+  has(E('modalBody'), '<h3>계급 · 소속 근무팀</h3>', 'v23 ① 안에 계급·소속 근무팀 블록');
+  has(E('modalBody'), '지금 적용 중: <b>4조 · 1팀 · 소방교</b>', 'v23 ① 지금 적용 중 표시');
+  has(E('modalBody'), 'id="setTeamSeg"', 'v23 ① 소속 근무팀 선택 세그먼트');
+  has(E('modalBody'), 'App.setTeamFromSettings(4)', 'v23 ① 4팀 버튼');
+  has(E('modalBody'), 'App.setTeamFromSettings(1)', 'v23 ① 1팀 버튼');
+  hasNot(E('modalBody'), '교대 유형 · 근무시간', 'v23 ① 상세에는 다른 메뉴(③) 내용 없음');
+  // ③ 근무 기준 상세 화면
+  App.openSettingsGroup('work');
+  ok(E('modalTitle').textContent === '근무 기준' && E('modalBack').hidden === false, 'v23 ③ 상세 헤더 — 제목 근무 기준');
+  has(E('modalBody'), '<div class="settings-detail" data-group="work">', 'v23 ③ 전용 상세 화면');
+  has(E('modalBody'), '<h3>교대 유형 · 근무시간</h3>', 'v23 ③ 교대 유형·근무시간 블록');
+  has(E('modalBody'), 'id="setMode"', 'v23 ③ 교대 유형 select');
+  has(E('modalBody'), 'App.setModeFromSettings(this.value)', 'v23 ③ 교대 유형 onchange');
+  has(E('modalBody'), '09:00~18:00 · 9시간', 'v23 ③ 주간 근무시간');
+  has(E('modalBody'), '18:00~익일 09:00 · 15시간', 'v23 ③ 야간 근무시간');
+  has(E('modalBody'), '09:00~익일 09:00 · 24시간', 'v23 ③ 당직 근무시간');
+  has(E('modalBody'), '4조 전환일', 'v23 ③ 4조 전환일 표시');
+  has(E('modalBody'), '2027-01-05 (주야비휴)', 'v23 ③ 전환일 값');
+  has(E('modalBody'), '근무표 순환 기준', 'v23 ③ 근무표 순환 기준 포함');
+  has(E('modalBody'), '추가 공휴일', 'v23 ③ 추가 공휴일 포함');
+  // ④ 수당·연가 상세 화면
+  App.openSettingsGroup('pay');
+  ok(E('modalTitle').textContent === '수당·연가', 'v23 ④ 상세 헤더 — 제목 수당·연가');
+  has(E('modalBody'), '<div class="settings-detail" data-group="pay">', 'v23 ④ 전용 상세 화면');
+  has(E('modalBody'), '계급 · 수당 단가표', 'v23 ④ 수당 단가표');
+  has(E('modalBody'), '연차 · 공동근무', 'v23 ④ 연차·공동근무');
+  // ⑤ 데이터 관리 상세 화면
+  App.openSettingsGroup('data');
+  ok(E('modalTitle').textContent === '데이터 관리', 'v23 ⑤ 상세 헤더 — 제목 데이터 관리');
+  has(E('modalBody'), '내보내기 · 백업', 'v23 ⑤ 내보내기·백업');
+  has(E('modalBody'), '앱 버전', 'v23 ⑤ 앱 버전');
+  has(E('modalBody'), '버전 v24', 'v23 ⑤ 버전 표기');
+  has(E('modalBody'), '데이터 초기화', 'v23 ⑤ 데이터 초기화');
+  has(E('modalBody'), 'App.resetAll()', 'v23 ⑤ 전체 초기화 버튼 접근 가능');
+  has(E('modalBody'), 'App.exportBackup()', 'v23 ⑤ 백업 버튼 접근 가능');
+  // ② 화면 꾸미기 상세 화면
   App.openSettingsGroup('look');
-  has(E('modalBody'), 'data-group="look" open', 'v20 openSettingsGroup(look) → ② 펼침');
+  ok(E('modalTitle').textContent === '화면 꾸미기', 'v23 ② 상세 헤더 — 제목 화면 꾸미기');
+  has(E('modalBody'), '화면 테마', 'v23 ② 화면 테마');
+  // ③ 별칭 키 'sched' 로도 같은 상세 화면이 열림
+  App.openSettingsGroup('sched');
+  ok(E('modalTitle').textContent === '근무 기준', 'v23 openSettingsGroup(\'sched\') → ③ 근무 기준 별칭');
+  // 뒤로 가기 버튼 → 설정 메인
+  E('modalBack')._listeners.click[0]();
+  ok(E('modalTitle').textContent === '설정' && E('modalBack').hidden === true && /class="settings-menu"/.test(txt(E('modalBody'))), 'v23 뒤로 가기 → 설정 메인으로 복귀');
+  ok(E('modal').classList.contains('settings-sheet'), 'v23 뒤로 가기는 설정 모달을 닫지 않음');
   // ① 내 정보에서 팀 변경
+  App.openSettingsGroup('info');
   App.setTeamFromSettings(3);
   ok(S().settings.teams.office === 3 && E('toolbarMeta')._html.indexOf('3팀') >= 0, 'v20 setTeamFromSettings(3) → 3팀');
   has(E('toast'), '3팀으로 설정했습니다', 'v20 팀 변경 토스트');
+  ok(E('modalTitle').textContent === '내 정보' && E('modalBack').hidden === false, 'v23 설정 변경 후에도 ① 상세 화면 유지');
   App.setTeamFromSettings(9);
   ok(S().settings.teams.office === 3, 'v20 없는 팀 번호는 무시');
   App.setTeamFromSettings(1);
   ok(S().settings.teams.office === 1 && E('toolbarMeta')._html.indexOf('1팀') >= 0, 'v20 1팀 복귀');
   // ③ 교대 유형 변경
+  App.openSettingsGroup('work');
   App.setModeFromSettings('desk');
   ok(S().settings.mode === 'desk', 'v20 setModeFromSettings(desk) → 내근');
   has(E('quickStrip'), '이번 달 예정 지급액', 'v20 내근 모드 quick strip 라벨');
   has(E('quickStrip'), '내근 모드', 'v20 내근 모드 남은 연가 자리 안내');
   has(E('toolbarMeta'), '내근 · 내근 · 소방교', 'v20 내근 모드 툴바 메타');
+  ok(E('modalTitle').textContent === '근무 기준', 'v23 교대 유형 변경 후에도 ③ 상세 화면 유지');
   App.setModeFromSettings('office');
   ok(S().settings.mode === 'office' && E('toolbarMeta')._html.indexOf('4조') >= 0, 'v20 setModeFromSettings(office) → 4조');
   App.setModeFromSettings('nope');
   ok(S().settings.mode === 'office', 'v20 잘못된 교대 유형 무시');
   // ① 계급 즉시 변경 (단가표 없이도)
+  App.openSettingsGroup('info');
   E('setRank').value = '소방위'; App.setRank('소방위');
   ok(S().settings.rank === '소방위' && E('toolbarMeta')._html.indexOf('소방위') >= 0, 'v20 설정에서 계급 변경 → 툴바·저장 반영');
   E('setRank').value = '소방교'; App.setRank('소방교');
+  // 설정 닫기 → 전용 클래스·스크롤 잠금 정리 (다른 모달은 기존 CSS 그대로)
   E('modalClose')._listeners.click[0]();
-  // 19-8) 첫 사용 안내 — 내 정보 확인 / 닫기
+  ok(!E('modal').classList.contains('settings-sheet') && !E('modalBody').classList.contains('settings-body'), 'v23 설정 닫기 — 전용 클래스 정리');
+  ok(!document.documentElement.classList.contains('scroll-lock') && !document.body.classList.contains('scroll-lock'), 'v23 설정 닫기 — 스크롤 잠금 해제');
+  ok(document.body.style.position === '' && document.body.style.top === '', 'v23 설정 닫기 — body 고정 해제');
+  ok(E('modalBack').hidden === true, 'v23 설정 닫기 — 뒤로 가기 숨김');
+  // 일반 모달(날짜 상세)은 설정 전용 클래스 없이 그대로
+  App.openDay('2027-01-07');
+  ok(E('modal').open === true && !E('modal').classList.contains('settings-sheet') && E('modalBack').hidden === true, 'v23 날짜 상세 모달 — 설정 전용 클래스·뒤로 가기 없음');
+  ok(!document.documentElement.classList.contains('scroll-lock'), 'v23 날짜 상세 모달 — 문서 스크롤 잠금 없음(기존 동작 유지)');
+  E('modalClose')._listeners.click[0]();
+  // 19-8) 첫 사용 안내 — 내 정보 확인 / 닫기 (App.openSettingsGroup('info') → 설정 ① 내 정보 상세 화면으로 바로)
   App.openSettingsGroup('info');
-  ok(E('modal').open === true && /data-group="info" open/.test(txt(E('modalBody'))), 'v20 openSettingsGroup(info) → 설정 ① 내 정보 열림');
+  ok(E('modal').open === true && /settings-detail" data-group="info"/.test(txt(E('modalBody'))), 'v20 openSettingsGroup(info) → 설정 ① 내 정보 상세 화면 열림');
+  ok(E('modalTitle').textContent === '내 정보' && E('modalBack').hidden === false, 'v20 openSettingsGroup(info) → 상세 헤더·뒤로 가기 표시');
   E('modalClose')._listeners.click[0]();
   App.dismissOnboard();
   ok(E('onboardBanner').hidden === true && window.__store['pay119.onboard'] === 'done', 'v20 안내 배너 닫기 → 숨김·저장');

@@ -719,31 +719,89 @@ form.stack { display: grid; gap: 10px; }
 .preset-row.preset-row3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .row-actions.sticky-actions { position: sticky; bottom: 0; background: var(--surface); padding-top: 6px; z-index: 2; }
 
-/* ---------- 설정: 5개 접이식 그룹 ---------- */
-.settings-group { border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); overflow: hidden; }
-.settings-group > summary.sg-sum {
-  display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 12px; cursor: pointer;
-  list-style: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+/* ---------- 설정: 메인 메뉴 + 전용 상세 화면 (v24 — 접이식 그룹 제거) ---------- */
+.settings-menu { display: flex; flex-direction: column; gap: 8px; }
+.settings-menu-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 64px;
+  padding: 10px 12px; text-align: left;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text);
+  -webkit-tap-highlight-color: transparent;
 }
-.settings-group > summary.sg-sum::-webkit-details-marker { display: none; }
-.settings-group > summary.sg-sum:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
-.settings-group[open] > summary.sg-sum { border-bottom: 1px solid var(--border); }
-.sg-num {
-  flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border);
+.settings-menu-item:active { background: var(--surface-3); transform: translateY(1px); }
+.settings-menu-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sm-num {
+  flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border);
   color: var(--accent); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800;
 }
-.sg-title { flex: none; font-size: 14px; font-weight: 800; color: var(--text); }
-.sg-sub { flex: 1; min-width: 0; font-size: 11px; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sg-chev { flex: none; font-size: 15px; line-height: 1; font-weight: 900; color: var(--help-arrow); transition: transform .18s ease; }
-.settings-group[open] > summary.sg-sum .sg-chev { transform: rotate(180deg); }
-.settings-group > .sg-body { display: grid; gap: 10px; padding: 10px; }
-.settings-group > .sg-body .settings-block { background: var(--surface); }
+.sm-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sm-title { font-size: 14.5px; font-weight: 800; color: var(--text); line-height: 1.25; }
+.sm-sub { font-size: 11.5px; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.35; }
+.sm-chev { flex: none; font-size: 20px; line-height: 1; font-weight: 700; color: var(--muted); }
 .my-info-now { font-size: 12.5px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 7px 10px; }
 .my-info-now b { font-weight: 800; }
 .team-seg button { min-height: 44px; font-size: 13.5px; }
 .sched-kv { font-size: 12.5px; }
 .sched-kv dd { font-weight: 700; }
-@media (prefers-reduced-motion: reduce) { .sg-chev { transition: none; } }
+
+/* ======================================================================
+   v24 — 설정 전용 화면 (스크롤 잠금 · 전용 스크롤 구조 · 뒤로 가기)
+   · 설정을 열었을 때만 dialog 에 .settings-sheet, 본문에 .settings-body 가 붙습니다.
+   · 다른 모달(날짜 상세·추가근무·복무·일정·월 선택)은 기존 dialog.sheet / .sheet-body
+     규칙(display:grid · overflow-y:auto)을 그대로 씁니다 — 아래 규칙은 전부
+     dialog.sheet.settings-sheet 로 한정합니다.
+   ====================================================================== */
+html.scroll-lock, body.scroll-lock { overflow: hidden !important; overscroll-behavior: none; }
+
+dialog.sheet.settings-sheet {
+  display: flex; flex-direction: column;
+  inset: 0; margin: 0; width: 100%; max-width: 100%;
+  height: 100vh; height: 100dvh;
+  max-height: 100vh; max-height: 100dvh;
+  border-radius: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overflow: hidden; overscroll-behavior: contain;
+}
+dialog.sheet.settings-sheet[open] { display: flex; flex-direction: column; }
+dialog.sheet.settings-sheet > .sheet-head {
+  flex: 0 0 auto; flex-shrink: 0;
+  display: flex; align-items: center; gap: 6px;
+  min-height: 52px; padding: 8px 8px 8px 8px;
+}
+dialog.sheet.settings-sheet > .sheet-head h2 {
+  flex: 1 1 auto; min-width: 0; text-align: left; padding-left: 2px;
+  font-size: 17px; font-weight: 800; letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+dialog.sheet.settings-sheet .sheet-head .btn.icon {
+  flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; font-size: 20px; line-height: 1;
+}
+dialog.sheet.settings-sheet .sheet-head .sheet-back { font-size: 24px; font-weight: 700; }
+/* 설정 본문: flex-column 스크롤 컨테이너 — 높이가 자동 압축되는 display:grid 금지 */
+dialog.sheet.settings-sheet > .sheet-body,
+#modalBody.settings-body {
+  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  gap: 12px; padding: 12px 14px 20px;
+  scroll-padding-top: 8px; scroll-padding-bottom: 24px;
+}
+/* 본문 안의 항목은 절대 압축·잘리지 않도록 flex-shrink 0 */
+dialog.sheet.settings-sheet > .sheet-body > *,
+.settings-detail > * { flex: 0 0 auto; min-height: 0; }
+.settings-detail { display: flex; flex-direction: column; gap: 12px; flex: 0 0 auto; }
+
+@media (min-width: 640px) {
+  dialog.sheet.settings-sheet {
+    inset: 0; margin: auto;
+    width: min(600px, calc(100% - 32px)); max-width: 600px;
+    height: min(86vh, 860px); height: min(86dvh, 860px);
+    max-height: 86vh; max-height: 86dvh;
+    border-radius: 16px; padding-top: 0; padding-bottom: 0;
+  }
+  dialog.sheet.settings-sheet > .sheet-head { padding: 12px 12px 8px 10px; }
+  dialog.sheet.settings-sheet > .sheet-body { padding: 12px 16px 18px; }
+}
 
 /* ---------- 모바일 터치 영역 44px 확보 ---------- */
 @media (max-width: 639px) {
